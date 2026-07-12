@@ -1,0 +1,131 @@
+import React from 'react';
+import {
+  Play,
+  Puzzle,
+  Store,
+  Award,
+  Settings,
+  Calendar,
+  BarChart3,
+  Palette,
+  LayoutGrid,
+  Lightbulb,
+  Undo2,
+  RotateCcw,
+  Pause,
+  Check,
+  ChevronRight,
+  Heart,
+  Trophy,
+  Video,
+  Home,
+  Menu,
+  ZoomIn,
+  Clock,
+  Infinity as InfinityIcon,
+  Lock,
+  LogOut,
+  TriangleAlert,
+  ArrowLeft,
+  Rocket,
+  Map as MapIcon,
+  Coins,
+  Trash2,
+  Sprout,
+  Star,
+  Flame,
+  Gem,
+  Crown,
+  Gift,
+  HeartCrack,
+  Zap,
+  Brain,
+  Sparkles,
+  Target,
+  Volume2,
+  Vibrate,
+  Contrast,
+  Type,
+  Hand,
+  Pointer,
+  Medal,
+  Turtle,
+  type LucideIcon,
+} from 'lucide-react-native';
+
+/**
+ * Icon set backed by lucide-react-native (pure react-native-svg wrappers).
+ * The `name` keys are kept stable so every existing `<Icon name="…" />` call
+ * site works unchanged; only the underlying glyph source changed to Lucide.
+ */
+const ICONS: Record<string, LucideIcon> = {
+  play: Play,
+  puzzle: Puzzle,
+  store: Store,
+  awards: Award,
+  settings: Settings,
+  calendar: Calendar,
+  chart: BarChart3,
+  palette: Palette,
+  grid: LayoutGrid,
+  bulb: Lightbulb,
+  undo: Undo2,
+  retry: RotateCcw,
+  pause: Pause,
+  check: Check,
+  chevron: ChevronRight,
+  heart: Heart,
+  trophy: Trophy,
+  video: Video,
+  home: Home,
+  menu: Menu,
+  zoom: ZoomIn,
+  clock: Clock,
+  infinity: InfinityIcon,
+  lock: Lock,
+  exit: LogOut,
+  alert: TriangleAlert,
+  back: ArrowLeft,
+  rocket: Rocket,
+  map: MapIcon,
+  coins: Coins,
+  trash: Trash2,
+  sprout: Sprout,
+  star: Star,
+  flame: Flame,
+  gem: Gem,
+  crown: Crown,
+  gift: Gift,
+  heartCrack: HeartCrack,
+  zap: Zap,
+  brain: Brain,
+  sparkles: Sparkles,
+  target: Target,
+  volume: Volume2,
+  vibrate: Vibrate,
+  contrast: Contrast,
+  type: Type,
+  hand: Hand,
+  pointer: Pointer,
+  medal: Medal,
+  turtle: Turtle,
+};
+
+export function Icon({
+  name,
+  size = 20,
+  color = '#c3c6d6',
+  fill = false,
+  style,
+}: {
+  name: keyof typeof ICONS | string;
+  size?: number;
+  color?: string;
+  /** Fill the glyph interior with `color` (used for active/emphasis states). */
+  fill?: boolean;
+  style?: object;
+}) {
+  const Cmp = ICONS[name];
+  if (!Cmp) return null;
+  return <Cmp size={size} color={color} strokeWidth={2} fill={fill ? color : 'none'} style={style} />;
+}
