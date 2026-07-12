@@ -1,0 +1,27 @@
+{
+  "name": "shikaku-master",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shikaku Master - offline-first logic puzzle game (Android mobile app + shared packages)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "node init && turbo run build",
+    "dev": "node init && turbo run dev",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "clean": "turbo run clean"
+  },
+  "devDependencies": {
+    "turbo": "^2.0.0",
+    "typescript": "^5.4.0",
+    "vitest": "^1.6.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "packageManager": "npm@11.6.2"
+}

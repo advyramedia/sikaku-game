@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+packages/*/dist/
+apps/mobile/android/app/build/
+apps/mobile/android/build/
+apps/mobile/android/.gradle/
+
+# Tooling caches
+.turbo/
+.expo/
+*.tsbuildinfo
+
+# Release artifacts & signing secrets — never commit these
+*.apk
+*.aab
+apps/mobile/android/keystore.properties
+apps/mobile/android/app/*.keystore
+!apps/mobile/android/app/debug.keystore
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+.idea/
+config.bat
