@@ -8,7 +8,7 @@ import type {
 import { Rng } from './prng.js';
 import { area } from './grid.js';
 import { hasUniqueSolution } from './solver.js';
-import { scoreDifficulty } from './difficulty.js';
+import { scoreDifficulty, targetScore } from './difficulty.js';
 
 /**
  * Recursively split a rectangle into smaller rectangles ("guillotine"
@@ -116,8 +116,23 @@ export function generatePuzzle(options: GenerateOptions): GeneratedPuzzle {
   const total = rows * cols;
   const minArea = options.minArea ?? defaultMinArea(rows, cols);
   const maxArea = options.maxArea ?? defaultMaxArea(rows, cols);
+  const deceptionTarget = options.deceptionTarget ?? 0;
 
   const rng = new Rng(seed);
+  const band = targetScore(difficulty);
+  // For most of the budget we insist the puzzle's heuristic score lands in the
+  // difficulty band (so an "expert" isn't secretly easy). Past this point we
+  // relax to "uniquely solvable" only, so we always return a playable puzzle
+  // rather than falling through to the coarse fallback on a hard-to-hit band.
+  const strictAttempts = Math.floor(maxAttempts * 0.7);
+  type Candidate = { puzzle: GeneratedPuzzle['puzzle']; solution: SolutionRect[] };
+  // Remember the closest-to-band unique puzzle seen, as a better relaxed pick.
+  let best: (Candidate & { dist: number }) | null = null;
+  // Best in-band candidate whose score also clears the deception target — we
+  // keep searching for a harder one instead of returning the first in-band hit,
+  // so late-level puzzles demand more deduction. Falls back to `best` if none
+  // clear the target within the budget.
+  let deceptive: (Candidate & { score: number }) | null = null;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const rects: Rect[] = [];
@@ -130,21 +145,35 @@ export function generatePuzzle(options: GenerateOptions): GeneratedPuzzle {
     // Try a few clue placements on this layout before discarding it.
     for (let p = 0; p < 4; p++) {
       const { clues, solution } = placeClues(rects, rng);
-      if (hasUniqueSolution(clues, rows, cols)) {
-        const score = scoreDifficulty(clues, rows, cols);
-        return {
-          puzzle: {
-            id: `gen-${seed}-${attempt}`,
-            rows,
-            cols,
-            clues,
-            difficulty,
-            seed,
-            score,
-          },
-          solution,
-        };
+      if (!hasUniqueSolution(clues, rows, cols)) continue;
+
+      const score = scoreDifficulty(clues, rows, cols);
+      const puzzle = { id: `gen-${seed}-${attempt}`, rows, cols, clues, difficulty, seed, score };
+      const inBand = score >= band.min && score <= band.max;
+
+      if (inBand) {
+        // No deception requirement (e.g. daily/easy early levels): first in-band
+        // unique puzzle is fine.
+        if (deceptionTarget <= 0) return { puzzle, solution };
+        // Otherwise keep the hardest in-band candidate and, once one clears the
+        // target, prefer it — searching on for something even harder is wasteful.
+        if (score >= deceptionTarget) return { puzzle, solution };
+        if (deceptive == null || score > deceptive.score) deceptive = { puzzle, solution, score };
       }
+
+      // Track the nearest-to-band unique candidate for the relaxed phase.
+      const dist = score < band.min ? band.min - score : score - band.max;
+      if (best == null || dist < best.dist) best = { puzzle, solution, dist };
+    }
+
+    // Once the strict budget is spent, accept the best candidate found: the
+    // hardest in-band puzzle if we have one, else the closest-to-band unique.
+    // Since strictAttempts < maxAttempts, this block runs on the tail of every
+    // loop and returns whenever a candidate exists — so past the loop, both are
+    // guaranteed null and we fall through to the fallback.
+    if (attempt >= strictAttempts) {
+      const pick: Candidate | null = deceptive ?? best;
+      if (pick != null) return { puzzle: pick.puzzle, solution: pick.solution };
     }
   }
 

@@ -8,11 +8,13 @@ import {
   rectStatus,
   computeStars,
   hashSeed,
+  levelSpec,
+  LEVELS_PER_BAND,
   type Difficulty,
   type Rect,
   type GeneratedPuzzle,
 } from '@shikaku/game-engine';
-import { coinsForSolve, xpForSolve, addXp } from '@shikaku/rewards';
+import { coinsForSolve, xpForSolve, addXp, streakMultiplier } from '@shikaku/rewards';
 import { saveSavedGame, clearSavedGame, loadSavedGame } from '@shikaku/storage';
 import { shouldShowInterstitial, TestAdManager } from '@shikaku/ads';
 import { Board, type BoardHandle } from '../Board';
@@ -26,9 +28,6 @@ import { FONT } from '../fonts';
 import { Pulse, usePressBounce } from '../anim';
 import { Icon } from '../Icon';
 
-const SIZE_FOR: Record<Difficulty, [number, number]> = {
-  easy: [6, 6], medium: [8, 8], hard: [10, 10], expert: [11, 11], master: [12, 12], infinite: [9, 9],
-};
 const MAX_LIVES = 3;
 const CONTINUE_COST = 10;
 const RANK_NAME: Record<string, string> = {
@@ -46,9 +45,22 @@ export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: numb
   const [seedBump, setSeedBump] = useState(0);
   const generated: GeneratedPuzzle = useMemo(() => {
     if (mode === 'daily') return generateDailyChallenge(new Date());
-    const [rows, cols] = SIZE_FOR[mode];
+    // Level runs use the per-level spec so size and difficulty ramp across the
+    // band's 100 levels. Endless (infinite) has no level number, so its
+    // "virtual level" climbs with each solved puzzle (seedBump) and is capped at
+    // the top of the band — so it gets harder the longer you play.
+    const virtualLevel = level ?? Math.min(LEVELS_PER_BAND, 1 + seedBump * 4);
+    const spec = levelSpec(mode, virtualLevel);
     const seed = level != null ? hashSeed(`${mode}-${level}`) : (hashSeed(mode) + seedBump * 104729) >>> 0;
-    return generatePuzzle({ rows, cols, seed, difficulty: mode });
+    return generatePuzzle({
+      rows: spec.rows,
+      cols: spec.cols,
+      seed,
+      difficulty: mode,
+      minArea: spec.minArea,
+      maxArea: spec.maxArea,
+      deceptionTarget: spec.deceptionTarget,
+    });
   }, [mode, level, seedBump]);
   const { puzzle, solution } = generated;
   const { rows, cols, clues } = puzzle;
@@ -146,7 +158,19 @@ export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: numb
     const xp = xpForSolve({ difficultyScore: puzzle.score, stars, perfect });
     const todayKey = puzzle.id.startsWith('daily-') ? puzzle.id.slice('daily-'.length) : null;
     update((p) => {
-      p.coins += c.total;
+      // Streak first, so the daily bonus can be scaled by the resulting streak.
+      let dailyMult = 1;
+      if (todayKey && p.streak.lastDailyKey !== todayKey) {
+        const prev = p.streak.lastDailyKey;
+        const consecutive = prev != null && dayGap(prev, todayKey) === 1;
+        p.streak.current = consecutive ? p.streak.current + 1 : 1;
+        p.streak.longest = Math.max(p.streak.longest, p.streak.current);
+        p.streak.lastDailyKey = todayKey;
+        dailyMult = streakMultiplier(p.streak.current);
+      }
+      // Streak multiplier boosts only the daily-challenge bonus (PRD §17).
+      const streakBonus = c.daily * (dailyMult - 1);
+      p.coins += c.total + streakBonus;
       const res = addXp(p.xp, xp); p.xp = res.totalXp; p.level = res.after.level;
       p.stats.puzzlesSolved += 1;
       if (perfect) p.stats.perfectSolves += 1;
@@ -159,13 +183,6 @@ export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: numb
       if (mode !== 'daily' && level != null) {
         const arr = (p.completedLevels[mode] ??= []);
         if (!arr.includes(levelId)) arr.push(levelId);
-      }
-      if (todayKey && p.streak.lastDailyKey !== todayKey) {
-        const prev = p.streak.lastDailyKey;
-        const consecutive = prev != null && dayGap(prev, todayKey) === 1;
-        p.streak.current = consecutive ? p.streak.current + 1 : 1;
-        p.streak.longest = Math.max(p.streak.longest, p.streak.current);
-        p.streak.lastDailyKey = todayKey;
       }
     });
   }, [solved]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -247,7 +264,14 @@ export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: numb
 
   const stars = solvedTime != null ? computeStars({ mistakes, hintsUsed, timeSeconds: solvedTime, parSeconds: rows * cols * 4 }) : 0;
   const perfect = mistakes === 0 && hintsUsed === 0;
-  const coinBreakdown = coinsForSolve({ perfect, usedHint: hintsUsed > 0, isDaily: mode === 'daily' });
+  const rawBreakdown = coinsForSolve({ perfect, usedHint: hintsUsed > 0, isDaily: mode === 'daily' });
+  // Reflect the streak-boosted daily bonus the reward path actually granted, so
+  // the coins shown on the victory card match the profile balance change.
+  const dailyMultShown = mode === 'daily' ? streakMultiplier(profile.streak.current) : 1;
+  const coinBreakdown = {
+    ...rawBreakdown,
+    total: rawBreakdown.total + rawBreakdown.daily * (dailyMultShown - 1),
+  };
   const xpGain = xpForSolve({ difficultyScore: puzzle.score, stars, perfect });
   const xpBarPct = Math.min(100, Math.round(((profile.xp % 1000) / 1000) * 100));
   const score = adClaimed ? coinBreakdown.total * 2 : coinBreakdown.total;
@@ -256,6 +280,13 @@ export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: numb
 
   const liveTime = solvedTime ?? elapsed;
   const rank = RANK_NAME[mode] ?? 'Player';
+  // "LEVEL" badge reflects THIS puzzle: the numbered level for a band run, or a
+  // glyph for the level-less modes (daily / endless).
+  const isDaily = mode === 'daily';
+  const isEndless = mode === 'infinite';
+  const levelBadge = isDaily ? '★' : isEndless ? '∞' : String(level ?? 1);
+  const levelCaption = isDaily ? 'DAILY' : isEndless ? 'ENDLESS' : 'LEVEL';
+  const levelRingValue = isDaily || isEndless ? 1 : ((level ?? 1) % LEVELS_PER_BAND) / LEVELS_PER_BAND;
   // Circular timer progress vs. par (3★ pace) — mint → amber → coral as it fills.
   const parSeconds = rows * cols * 4;
   const timePct = Math.min(1, liveTime / parSeconds);
@@ -345,14 +376,15 @@ export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: numb
     <View style={{ flex: 1 }}>
     <Doodles theme={theme} animate={!profile.settings.reducedMotion} />
     <ScrollView contentContainerStyle={styles.page}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => setPaused(true)} style={[styles.roundBtn, { backgroundColor: theme.card }, SOFT]}>
+      {/* Header — mirrors under Left-Hand Mode so the menu/pause controls fall
+          under a left thumb (matching the mirrored toolbar below). */}
+      <View style={[styles.header, profile.settings.leftHandMode && { flexDirection: 'row-reverse' }]}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Menu" onPress={() => setPaused(true)} style={[styles.roundBtn, { backgroundColor: theme.card }, SOFT]}>
           <Icon name="menu" size={22} color={theme.ink} />
         </TouchableOpacity>
-        <View style={{ flex: 1, marginLeft: 12 }}>
-          <Text style={[styles.brand, { color: theme.ink }]} numberOfLines={1}>Shikaku</Text>
-          <Text style={[styles.brandSub, { color: theme.muted }]}>
+        <View style={{ flex: 1, marginLeft: profile.settings.leftHandMode ? 0 : 12, marginRight: profile.settings.leftHandMode ? 12 : 0 }}>
+          <Text style={[styles.brand, { color: theme.ink }, profile.settings.leftHandMode && { textAlign: 'right' }]} numberOfLines={1}>Shikaku</Text>
+          <Text style={[styles.brandSub, { color: theme.muted }, profile.settings.leftHandMode && { textAlign: 'right' }]}>
             {mode === 'daily' ? 'DAILY' : cap(mode).toUpperCase()} · {rows}×{cols}
           </Text>
         </View>
@@ -362,19 +394,20 @@ export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: numb
           </ProgressRing>
           <Text style={{ color: theme.ink, fontFamily: FONT.display, fontSize: 16 }}>{fmtTime(liveTime)}</Text>
         </View>
-        <TouchableOpacity onPress={() => setPaused(true)} style={[styles.roundBtn, { backgroundColor: theme.card, marginLeft: 8 }, SOFT]}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Pause" onPress={() => setPaused(true)} style={[styles.roundBtn, { backgroundColor: theme.card, marginLeft: 8 }, SOFT]}>
           <Icon name="pause" size={19} color={theme.ink} fill />
         </TouchableOpacity>
       </View>
 
-      {/* Level progress + hints */}
+      {/* Level progress + hints — shows THIS puzzle's level number and its
+          difficulty rank (not the player's global XP level). */}
       <View style={styles.info}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <ProgressRing value={(profile.level % 10) / 10} size={50} stroke={5} color={theme.lavender} track={theme.lavenderPale}>
-            <Text style={{ color: theme.ink, fontFamily: FONT.display, fontSize: 15 }}>{profile.level}</Text>
+          <ProgressRing value={levelRingValue} size={50} stroke={5} color={theme.lavender} track={theme.lavenderPale}>
+            <Text style={{ color: theme.ink, fontFamily: FONT.display, fontSize: 15 }}>{levelBadge}</Text>
           </ProgressRing>
           <View>
-            <Text style={[styles.infoLabel, { color: theme.muted }]}>LEVEL</Text>
+            <Text style={[styles.infoLabel, { color: theme.muted }]}>{levelCaption}</Text>
             <Text style={[styles.infoValue, { color: theme.ink }]}>{rank}</Text>
           </View>
         </View>
@@ -393,6 +426,7 @@ export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: numb
         <Board
           ref={boardRef}
           {...{ rows, cols, clues, placed, cell, solved, theme }}
+          colorblind={profile.settings.colorblindMode}
           onChange={commit}
           onZoom={setZoomLevel}
           onUi={() => haptics && void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
@@ -410,8 +444,10 @@ export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: numb
       {/* Push the toolbar to the bottom */}
       <View style={{ flex: 1, minHeight: 16 }} />
 
-      {/* Toolbar — UNDO · HINT (center, glowing) · RESTART */}
-      <View style={styles.controls}>
+      {/* Toolbar — UNDO · HINT (center, glowing) · RESTART.
+          Left-hand mode mirrors the row so the primary controls fall under a
+          left thumb. */}
+      <View style={[styles.controls, profile.settings.leftHandMode && { flexDirection: 'row-reverse' }]}>
         <Ctrl theme={theme} icon="undo" label="UNDO" main={theme.sky} deep={theme.skyDeep} tilt={-4} onPress={undo} disabled={!history.length || !!solvedTime} />
         <Ctrl theme={theme} icon="bulb" label="HINT" main={theme.primary} deep={theme.primaryDeep} glow={stuck} badge={profile.hints} onPress={hint} disabled={!!solvedTime} />
         <Ctrl theme={theme} icon="retry" label="RESTART" main={theme.coral} deep={theme.coralDeep} tilt={4} onPress={restart} disabled={!!solvedTime} />
@@ -528,6 +564,9 @@ function Ctrl({
   const { transform, onPressIn, onPressOut } = usePressBounce(0.8);
   return (
     <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}

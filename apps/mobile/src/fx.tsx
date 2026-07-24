@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { View, Text, Animated, Easing, Dimensions, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { FONT } from './fonts';
+import { reducedMotionEnabled } from './anim';
 
 const { width: W, height: H } = Dimensions.get('window');
 
@@ -23,14 +24,16 @@ export function Rays({
   speed?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const reduced = reducedMotionEnabled();
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (reduced) return; // keep the sunburst as a static halo, no spin
     const loop = Animated.loop(
       Animated.timing(v, { toValue: 1, duration: speed, easing: Easing.linear, useNativeDriver: true }),
     );
     loop.start();
     return () => loop.stop();
-  }, [v, speed]);
+  }, [v, speed, reduced]);
   const rotate = v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const c = size / 2;
   const RAY_COUNT = 12;
@@ -179,15 +182,19 @@ export function Burst({
       })),
     [count, radius, items],
   );
+  const reduced = reducedMotionEnabled();
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (reduced) return; // no celebratory shrapnel under Reduce Motion
     const a = Animated.sequence([
       Animated.delay(delay),
       Animated.timing(v, { toValue: 1, duration: 750, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
     ]);
     a.start();
     return () => a.stop();
-  }, [v, delay]);
+  }, [v, delay, reduced]);
+  // Render nothing when motion is reduced — the burst is pure decoration.
+  if (reduced) return null;
   const opacity = v.interpolate({ inputRange: [0, 0.05, 0.75, 1], outputRange: [0, 1, 1, 0] });
   return (
     <View pointerEvents="none" style={[{ position: 'absolute' }, style]}>
@@ -274,6 +281,8 @@ export function Confetti({ colors, count = 44 }: { colors: string[]; count?: num
       })),
     [colors, count],
   );
+  // Full-screen motion — suppressed entirely under Reduce Motion.
+  if (reducedMotionEnabled()) return null;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
       {pieces.map((p, i) => (

@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { useApp } from '../ctx';
 import { BackButton, Doodles, RAISED, SOFT } from '../ui';
 import { FONT } from '../fonts';
 import { Icon } from '../Icon';
 import { THEMES } from '../theme';
-import { Reveal } from '../anim';
+import { Reveal, Pop } from '../anim';
 
 const PRICE = 500;
 const HINT_PACKS: Array<{ n: number; cost: number }> = [
@@ -15,22 +15,33 @@ const HINT_PACKS: Array<{ n: number; cost: number }> = [
 ];
 
 export function Themes() {
-  const { profile, update, theme, go } = useApp();
+  const { profile, update, theme, go, leftHand } = useApp();
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToast = (msg: string) => {
+    setToast(msg);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 1800);
+  };
   function selectOrBuy(id: string, free: boolean) {
     const owned = profile.unlockedThemes.includes(id);
     if (owned) { update((p) => void (p.activeTheme = id)); return; }
     if (free) { update((p) => { p.unlockedThemes.push(id); p.activeTheme = id; }); return; }
-    if (profile.coins >= PRICE) update((p) => { p.coins -= PRICE; p.unlockedThemes.push(id); p.activeTheme = id; });
+    if (profile.coins >= PRICE) {
+      update((p) => { p.coins -= PRICE; p.unlockedThemes.push(id); p.activeTheme = id; });
+    } else {
+      showToast(`Need ${PRICE - profile.coins} more coins`);
+    }
   }
   function buyHints(n: number, cost: number) {
-    if (profile.coins < cost) return;
+    if (profile.coins < cost) { showToast(`Need ${cost - profile.coins} more coins`); return; }
     update((p) => { p.coins -= cost; p.hints += n; });
   }
   return (
     <View style={{ flex: 1 }}>
       <Doodles theme={theme} animate={!profile.settings.reducedMotion} />
       <ScrollView contentContainerStyle={styles.page}>
-        <View style={styles.topbar}>
+        <View style={[styles.topbar, leftHand && { flexDirection: 'row-reverse' }]}>
           <BackButton theme={theme} onPress={() => go({ screen: 'home' })} />
           <View style={[styles.balanceChip, { backgroundColor: theme.card }, SOFT]}>
             <Icon name="coins" size={16} color={theme.gold} />
@@ -109,6 +120,18 @@ export function Themes() {
           })}
         </View>
       </ScrollView>
+
+      {/* Transient "not enough coins" toast so purchases don't fail silently. */}
+      {toast && (
+        <View pointerEvents="none" style={styles.toastWrap}>
+          <Pop>
+            <View style={[styles.toast, { backgroundColor: theme.coral }, SOFT]}>
+              <Icon name="coins" size={15} color="#FFFFFF" />
+              <Text style={styles.toastText}>{toast}</Text>
+            </View>
+          </Pop>
+        </View>
+      )}
     </View>
   );
 }
@@ -124,4 +147,7 @@ const styles = StyleSheet.create({
   hintPack: { flex: 1, borderRadius: 20, alignItems: 'center', paddingVertical: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between' },
   card: { borderRadius: 22, padding: 12 },
+  toastWrap: { position: 'absolute', left: 0, right: 0, bottom: 40, alignItems: 'center' },
+  toast: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 12 },
+  toastText: { color: '#FFFFFF', fontFamily: FONT.bodyBlack, fontSize: 14 },
 });

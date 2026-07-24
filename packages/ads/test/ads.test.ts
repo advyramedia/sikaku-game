@@ -10,8 +10,10 @@ describe('ad policy', () => {
     expect(shouldShowInterstitial(9)).toBe(false);
   });
 
-  it('allows banners only on home, never on the game screen', () => {
-    expect(bannerAllowed('home')).toBe(true);
+  it('allows banners only on result screens, never during gameplay or home', () => {
+    expect(bannerAllowed('victory')).toBe(true);
+    expect(bannerAllowed('gameover')).toBe(true);
+    expect(bannerAllowed('home')).toBe(false);
     expect(bannerAllowed('game')).toBe(false);
     expect(bannerAllowed('play')).toBe(false);
   });

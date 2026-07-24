@@ -6,6 +6,7 @@ import { Doodles, RAISED, SOFT } from './ui';
 import { FONT } from './fonts';
 import { Rays, Banner3D, Burst, Confetti } from './fx';
 import { Float, Reveal, Pop, IdleBounce, useCountUp } from './anim';
+import { BannerAd } from './BannerAd';
 import type { NativeTheme } from './theme';
 
 const DARK_ON_GOLD = '#5A3E00'; // readable dark text on a gold fill
@@ -211,31 +212,42 @@ export function VictoryScreen({
   const [trophyLanded, setTrophyLanded] = useState(false);
   const display = useCountUp(score, 1100, 2200);
 
-  // Auto-advance: once the celebration settles, count 5s down and move on.
-  // Any button press cancels it — the player took over.
-  const [autoCount, setAutoCount] = useState<number | null>(null);
+  // Ignore all touches until the entrance choreography settles, so the player
+  // can't accidentally trigger a button mid-animation.
+  const [animDone, setAnimDone] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setAnimDone(true), ANIM_DONE_MS);
+    return () => clearTimeout(t);
+  }, []);
+
+  // Auto-advance: once the celebration settles, wait AUTO_NEXT_S then move on.
+  // A progress bar along the bottom of the Next button fills over that window
+  // (no textual countdown). Any button press cancels it — the player took over.
+  const autoProgress = useRef(new Animated.Value(0)).current;
   const autoCancelled = useRef(false);
   useEffect(() => {
     if (isDaily) return;
     const show = setTimeout(() => {
-      if (!autoCancelled.current) setAutoCount(AUTO_NEXT_S);
+      if (autoCancelled.current) return;
+      Animated.timing(autoProgress, {
+        toValue: 1,
+        duration: AUTO_NEXT_S * 1000,
+        easing: Easing.linear,
+        useNativeDriver: false, // animating width
+      }).start();
     }, ANIM_DONE_MS);
-    const tick = setInterval(() => {
-      setAutoCount((c) => (c == null || c <= 0 ? c : c - 1));
-    }, 1000);
     const nav = setTimeout(() => {
       if (!autoCancelled.current) onNext();
     }, ANIM_DONE_MS + AUTO_NEXT_S * 1000);
     return () => {
       clearTimeout(show);
-      clearInterval(tick);
       clearTimeout(nav);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const takeOver = (action: () => void) => () => {
     autoCancelled.current = true;
-    setAutoCount(null);
+    autoProgress.stopAnimation();
     action();
   };
 
@@ -272,7 +284,8 @@ export function VictoryScreen({
       <Doodles theme={theme} />
       <Confetti colors={[theme.primary, theme.mint, theme.coral, theme.sky, theme.lavender, theme.lime]} />
 
-      <View style={styles.content}>
+      {/* Touches are ignored until the entrance animation completes. */}
+      <View style={styles.content} pointerEvents={animDone ? 'auto' : 'none'}>
         {/* Trophy on a spinning sunburst */}
         <View style={{ alignItems: 'center', justifyContent: 'center', height: 168 }}>
           <Rays size={330} color={theme.gold} opacity={0.2} style={{ position: 'absolute' }} />
@@ -352,13 +365,6 @@ export function VictoryScreen({
 
         {/* Actions */}
         <Reveal delay={2600} style={{ width: '100%', gap: 10 }}>
-          {autoCount != null && autoCount > 0 && (
-            <View style={[styles.autoPill, { backgroundColor: theme.card }, SOFT]}>
-              <Text style={{ color: theme.muted, fontFamily: FONT.bodyHeavy, fontSize: 13 }}>
-                ⏭ Next level in <Text style={{ color: theme.coralDeep }}>{autoCount}s</Text>
-              </Text>
-            </View>
-          )}
           {!adClaimed && (
             <TouchableOpacity activeOpacity={0.9} onPress={takeOver(onWatchAd)} style={[styles.adBtn, { backgroundColor: theme.gold }, SOFT]}>
               <Icon name="video" size={17} color={DARK_ON_GOLD} fill />
@@ -369,10 +375,10 @@ export function VictoryScreen({
             </TouchableOpacity>
           )}
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <TouchableOpacity activeOpacity={0.9} onPress={takeOver(onHome)} style={[styles.homeBtn, { backgroundColor: theme.card }, SOFT]}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Home" activeOpacity={0.9} onPress={takeOver(onHome)} style={[styles.homeBtn, { backgroundColor: theme.card }, SOFT]}>
               <Icon name="home" size={22} color={theme.ink} />
             </TouchableOpacity>
-            <TouchableOpacity activeOpacity={0.9} onPress={takeOver(onReplay)} style={[styles.homeBtn, { backgroundColor: theme.card }, SOFT]}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Replay level" activeOpacity={0.9} onPress={takeOver(onReplay)} style={[styles.homeBtn, { backgroundColor: theme.card }, SOFT]}>
               <Icon name="retry" size={22} color={theme.ink} />
             </TouchableOpacity>
             <IdleBounce style={{ flex: 1 }} height={6} interval={2000}>
@@ -383,18 +389,34 @@ export function VictoryScreen({
               >
                 <Text style={styles.nextBtnText}>{isDaily ? 'Home' : nextLabel}</Text>
                 {!isDaily && <Icon name="chevron" size={18} color="#FFFFFF" />}
+                {/* Auto-advance progress: fills the bottom edge over AUTO_NEXT_S. */}
+                {!isDaily && (
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.autoBar,
+                      {
+                        backgroundColor: '#FFFFFF',
+                        width: autoProgress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
+                      },
+                    ]}
+                  />
+                )}
               </TouchableOpacity>
             </IdleBounce>
           </View>
         </Reveal>
       </View>
+
+      {/* Banner ad pinned to the very bottom; content above reserves its space. */}
+      <BannerAd theme={theme} screen="victory" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { flex: 1, alignItems: 'center', paddingHorizontal: 20, paddingTop: 64, paddingBottom: 30 },
+  content: { flex: 1, alignItems: 'center', paddingHorizontal: 20, paddingTop: 64, paddingBottom: 12 },
   trophy: {
     width: 96,
     height: 96,
@@ -435,7 +457,6 @@ const styles = StyleSheet.create({
   adBadge: { borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
   adBadgeText: { fontFamily: FONT.bodyBlack, fontSize: 12 },
   homeBtn: { width: 56, height: 54, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  autoPill: { alignSelf: 'center', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },
   meritRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10 },
   merit: {
     flexDirection: 'row',
@@ -454,6 +475,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    // Clip the auto-advance progress bar to the rounded shape.
+    overflow: 'hidden',
   },
   nextBtnText: { fontFamily: FONT.display, fontSize: 17, color: '#FFFFFF' },
+  // Auto-advance progress fill along the button's bottom edge.
+  autoBar: {
+    position: 'absolute',
+    left: 0,
+    bottom: 0,
+    height: 4,
+    borderTopRightRadius: 2,
+    opacity: 0.9,
+  },
 });

@@ -187,6 +187,8 @@ export function BackButton({ theme, onPress }: { theme: NativeTheme; onPress: ()
   const { transform, onPressIn, onPressOut } = usePressBounce(0.88);
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Go back"
       onPress={() => {
         feedback();
         onPress();
@@ -267,7 +269,15 @@ function NavItem({
   const { transform, onPressIn, onPressOut } = usePressBounce(0.82);
   const { deep, pale } = item.tint(theme);
   return (
-    <Pressable style={styles.navitem} onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}>
+    <Pressable
+      style={styles.navitem}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={item.label}
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+    >
       <Animated.View style={[styles.navPill, active && { backgroundColor: pale }, { transform }]}>
         <Icon name={item.icon} size={22} color={active ? deep : theme.muted} />
         <Text

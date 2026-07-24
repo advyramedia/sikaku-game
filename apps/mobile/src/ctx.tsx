@@ -10,7 +10,8 @@ import {
 import type { Difficulty } from '@shikaku/game-engine';
 import { createStore } from './storage';
 import { getSoundManager, toAudioSettings } from './audio';
-import { THEME_BY_ID, THEMES, type NativeTheme } from './theme';
+import { setReducedMotion } from './anim';
+import { THEME_BY_ID, THEMES, withHighContrast, type NativeTheme } from './theme';
 
 /** Navigation state for the simple stack-free router. */
 export type Nav =
@@ -31,6 +32,12 @@ interface AppContextValue {
   theme: NativeTheme;
   nav: Nav;
   go: (nav: Nav) => void;
+  /**
+   * Left-Hand Mode: mirror primary controls to the right so they fall under a
+   * left thumb. Screens spread this into their top-bar row style as
+   * `leftHand && { flexDirection: 'row-reverse' }`.
+   */
+  leftHand: boolean;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -95,12 +102,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- settings sync is handled above
   }, [ready, nav.screen]);
 
-  const theme = THEME_BY_ID[profile.activeTheme] ?? THEMES[0]!;
+  // Mirror the "Reduce Motion" preference into the animation module so every
+  // primitive (Reveal/Pop/Float/Pulse/press-bounce/idle-hop) can read it without
+  // threading a prop through every call site. Set during render so it's current
+  // before children animate; assignment is idempotent and cheap.
+  setReducedMotion(profile.settings.reducedMotion);
+
+  const baseTheme = THEME_BY_ID[profile.activeTheme] ?? THEMES[0]!;
+  const theme = useMemo(
+    () => withHighContrast(baseTheme, profile.settings.highContrast),
+    [baseTheme, profile.settings.highContrast],
+  );
   const go = useCallback((n: Nav) => setNav(n), []);
 
+  const leftHand = profile.settings.leftHandMode;
   const value = useMemo<AppContextValue>(
-    () => ({ profile, ready, update, store, theme, nav, go }),
-    [profile, ready, update, store, theme, nav, go],
+    () => ({ profile, ready, update, store, theme, nav, go, leftHand }),
+    [profile, ready, update, store, theme, nav, go, leftHand],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

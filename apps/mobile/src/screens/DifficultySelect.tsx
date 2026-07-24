@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, ScrollView, Pressable, Animated, StyleSheet } from 'react-native';
 import type { Difficulty } from '@shikaku/game-engine';
+import { LEVELS_PER_BAND, UNLOCK_PREREQS, UNLOCK_THRESHOLD, bandUnlocked } from '@shikaku/game-engine';
 import { useApp } from '../ctx';
 import { Pill, ProgressRing, Stars, BackButton, Doodles, fmtTime, RAISED, useUiFeedback } from '../ui';
 import { FONT } from '../fonts';
@@ -8,25 +9,32 @@ import type { NativeTheme } from '../theme';
 import { Icon } from '../Icon';
 import { Reveal, usePressBounce } from '../anim';
 
-const LEVELS_PER_BAND = 28;
+const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 interface Band {
   id: Difficulty;
   icon: string;
   label: string;
   size: string;
-  unlockLevel: number;
   /** Candy accents for this band. */
   tint: (t: NativeTheme) => { main: string; deep: string; pale: string };
 }
 
 const BANDS: Band[] = [
-  { id: 'easy', icon: 'sprout', label: 'Easy', size: '6×6 – 7×7', unlockLevel: 1, tint: (t) => ({ main: t.lime, deep: t.limeDeep, pale: t.limePale }) },
-  { id: 'medium', icon: 'star', label: 'Medium', size: '8×8 – 9×9', unlockLevel: 1, tint: (t) => ({ main: t.primary, deep: t.accent, pale: t.primaryPale }) },
-  { id: 'hard', icon: 'flame', label: 'Hard', size: '10×10 – 12×12', unlockLevel: 1, tint: (t) => ({ main: t.coral, deep: t.coralDeep, pale: t.coralPale }) },
-  { id: 'expert', icon: 'gem', label: 'Expert', size: '14×14 – 16×16', unlockLevel: 15, tint: (t) => ({ main: t.sky, deep: t.skyDeep, pale: t.skyPale }) },
-  { id: 'master', icon: 'crown', label: 'Master', size: '20×20+', unlockLevel: 25, tint: (t) => ({ main: t.lavender, deep: t.lavenderDeep, pale: t.lavenderPale }) },
+  { id: 'easy', icon: 'sprout', label: 'Easy', size: '5×5 – 7×7', tint: (t) => ({ main: t.lime, deep: t.limeDeep, pale: t.limePale }) },
+  { id: 'medium', icon: 'star', label: 'Medium', size: '8×8 – 9×9', tint: (t) => ({ main: t.primary, deep: t.accent, pale: t.primaryPale }) },
+  { id: 'hard', icon: 'flame', label: 'Hard', size: '10×10 – 12×12', tint: (t) => ({ main: t.coral, deep: t.coralDeep, pale: t.coralPale }) },
+  { id: 'expert', icon: 'gem', label: 'Expert', size: '14×14 – 16×16', tint: (t) => ({ main: t.sky, deep: t.skyDeep, pale: t.skyPale }) },
+  { id: 'master', icon: 'crown', label: 'Master', size: '20×20', tint: (t) => ({ main: t.lavender, deep: t.lavenderDeep, pale: t.lavenderPale }) },
 ];
+
+/** Human-readable unlock requirement, e.g. "50% OF EASY & MEDIUM". */
+function unlockHint(id: Difficulty): string {
+  const prereqs = UNLOCK_PREREQS[id] ?? [];
+  if (prereqs.length === 0) return 'LOCKED';
+  const pct = Math.round(UNLOCK_THRESHOLD * 100);
+  return `${pct}% OF ${prereqs.map((p) => cap(p).toUpperCase()).join(' & ')}`;
+}
 
 function BandCard({
   band,
@@ -36,6 +44,7 @@ function BandCard({
   avgStars,
   best,
   started,
+  lockLabel,
   delay,
   onPress,
 }: {
@@ -46,6 +55,7 @@ function BandCard({
   avgStars: number;
   best: number | null;
   started: boolean;
+  lockLabel: string;
   delay: number;
   onPress: () => void;
 }) {
@@ -55,7 +65,7 @@ function BandCard({
   const tint = band.tint(theme);
   const statusColor = complete ? theme.gold : locked ? theme.muted : tint.deep;
   const statusText = locked
-    ? `REACH LEVEL ${band.unlockLevel}`
+    ? lockLabel
     : complete
     ? '100% COMPLETE'
     : started
@@ -110,7 +120,12 @@ function BandCard({
 }
 
 export function DifficultySelect() {
-  const { profile, theme, go } = useApp();
+  const { profile, theme, go, leftHand } = useApp();
+
+  // Completed level counts per band drive the completion-based unlock rule
+  // (a band opens once 50% of each prerequisite band is done — see engine).
+  const completedByBand: Partial<Record<Difficulty, number>> = {};
+  for (const b of BANDS) completedByBand[b.id] = profile.completedLevels[b.id]?.length ?? 0;
 
   function summary(id: Difficulty) {
     const ids = profile.completedLevels[id] ?? [];
@@ -127,7 +142,7 @@ export function DifficultySelect() {
     <View style={{ flex: 1 }}>
       <Doodles theme={theme} animate={!profile.settings.reducedMotion} />
       <ScrollView contentContainerStyle={styles.page}>
-        <View style={styles.topbar}>
+        <View style={[styles.topbar, leftHand && { flexDirection: 'row-reverse' }]}>
           <BackButton theme={theme} onPress={() => go({ screen: 'home' })} />
           <View style={{ flex: 1 }} />
           <Pill theme={theme}>
@@ -142,33 +157,36 @@ export function DifficultySelect() {
         <View style={{ marginTop: 20 }}>
           {BANDS.map((b, i) => {
             const s = summary(b.id);
+            const locked = !bandUnlocked(b.id, completedByBand);
             return (
               <BandCard
                 key={b.id}
                 band={b}
-                locked={profile.level < b.unlockLevel}
+                locked={locked}
                 complete={s.pct >= 100}
                 pct={s.pct}
                 avgStars={s.avgStars}
                 best={s.best}
                 started={s.done > 0}
+                lockLabel={unlockHint(b.id)}
                 delay={140 + i * 80}
                 onPress={() => go({ screen: 'levels', difficulty: b.id })}
               />
             );
           })}
 
-          {/* Infinite */}
+          {/* Infinite — unlocks alongside Hard (same 50%-of-easy-&-medium gate). */}
           <BandCard
-            band={{ id: 'infinite', icon: 'infinity', label: 'Infinite', size: 'Procedural · endless', unlockLevel: 1, tint: (t) => ({ main: t.mint, deep: t.mintDeep, pale: t.mintPale }) }}
-            locked={false}
+            band={{ id: 'infinite', icon: 'infinity', label: 'Infinite', size: 'Procedural · endless', tint: (t) => ({ main: t.mint, deep: t.mintDeep, pale: t.mintPale }) }}
+            locked={!bandUnlocked('infinite', completedByBand)}
             complete={false}
             pct={0}
             avgStars={0}
             best={null}
             started={false}
+            lockLabel={unlockHint('infinite')}
             delay={140 + BANDS.length * 80}
-            onPress={() => go({ screen: 'game', mode: 'hard' })}
+            onPress={() => go({ screen: 'game', mode: 'infinite' })}
           />
         </View>
       </ScrollView>

@@ -8,7 +8,7 @@ import { Icon } from '../Icon';
 import { Reveal } from '../anim';
 
 export function Stats() {
-  const { profile, theme, go } = useApp();
+  const { profile, theme, go, leftHand } = useApp();
   const s = profile.stats;
   const lvl = levelFromXp(profile.xp);
   const avg = s.puzzlesSolved > 0 ? Math.round(s.totalTimeSeconds / s.puzzlesSolved) : 0;
@@ -25,7 +25,7 @@ export function Stats() {
     <View style={{ flex: 1 }}>
       <Doodles theme={theme} animate={!profile.settings.reducedMotion} />
       <ScrollView contentContainerStyle={styles.page}>
-        <View style={styles.topbar}>
+        <View style={[styles.topbar, leftHand && { flexDirection: 'row-reverse' }]}>
           <BackButton theme={theme} onPress={() => go({ screen: 'home' })} />
           <Pill theme={theme}>
             <Icon name="coins" size={14} color={theme.gold} style={{ marginRight: 5 }} />

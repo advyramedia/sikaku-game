@@ -25,9 +25,14 @@ export function shouldShowInterstitial(levelsCompleted: number): boolean {
   return levelsCompleted > 0 && levelsCompleted % INTERSTITIAL_EVERY === 0;
 }
 
-/** Banner policy: Home only — never on the puzzle/game screen (§22). */
+/**
+ * Banner policy: only on the end-of-round result screens (victory / game over),
+ * never during active gameplay or on the home screen (§22). Keeping banners off
+ * the board avoids distracting the player mid-puzzle.
+ */
+const BANNER_SCREENS = new Set(['victory', 'gameover']);
 export function bannerAllowed(screen: string): boolean {
-  return screen === 'home';
+  return BANNER_SCREENS.has(screen);
 }
 
 /**

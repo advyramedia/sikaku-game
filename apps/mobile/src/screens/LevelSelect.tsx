@@ -1,13 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Animated, Easing, StyleSheet } from 'react-native';
 import type { Difficulty } from '@shikaku/game-engine';
+import { LEVELS_PER_BAND } from '@shikaku/game-engine';
 import { useApp } from '../ctx';
 import { Pill, Stars, BackButton, Doodles, SOFT } from '../ui';
 import { FONT } from '../fonts';
 import { Icon } from '../Icon';
 import { Pop, Reveal, Pulse } from '../anim';
 
-const LEVELS_PER_BAND = 28;
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 function LevelNode({
@@ -72,7 +72,7 @@ function LevelNode({
 }
 
 export function LevelSelect({ difficulty }: { difficulty: Difficulty }) {
-  const { profile, theme, go } = useApp();
+  const { profile, theme, go, leftHand } = useApp();
   const doneCount = profile.completedLevels[difficulty]?.length ?? 0;
   const pct = doneCount / LEVELS_PER_BAND;
   const fill = useRef(new Animated.Value(0)).current;
@@ -86,11 +86,11 @@ export function LevelSelect({ difficulty }: { difficulty: Difficulty }) {
       <Doodles theme={theme} animate={!profile.settings.reducedMotion} />
       <ScrollView contentContainerStyle={styles.page}>
         {/* Header */}
-        <View style={styles.topbar}>
+        <View style={[styles.topbar, leftHand && { flexDirection: 'row-reverse' }]}>
           <BackButton theme={theme} onPress={() => go({ screen: 'difficulty' })} />
-          <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={[styles.title, { color: theme.ink }]}>{cap(difficulty)}</Text>
-            <Text style={[styles.seq, { color: theme.muted }]}>LEVEL MAP</Text>
+          <View style={{ flex: 1, marginLeft: leftHand ? 0 : 12, marginRight: leftHand ? 12 : 0 }}>
+            <Text style={[styles.title, { color: theme.ink }, leftHand && { textAlign: 'right' }]}>{cap(difficulty)}</Text>
+            <Text style={[styles.seq, { color: theme.muted }, leftHand && { textAlign: 'right' }]}>LEVEL MAP</Text>
           </View>
           <Pill theme={theme}>
             <Icon name="coins" size={14} color={theme.gold} style={{ marginRight: 5 }} />

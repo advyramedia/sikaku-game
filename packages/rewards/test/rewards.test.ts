@@ -29,6 +29,20 @@ describe('coins', () => {
   it('applies a coin multiplier', () => {
     expect(applyCoinMultiplier(70, 2)).toBe(140);
   });
+
+  it('rounds fractional coin multipliers', () => {
+    expect(applyCoinMultiplier(15, 1.5)).toBe(23); // 22.5 -> 23
+    expect(applyCoinMultiplier(10, 1.25)).toBe(13); // 12.5 -> 13
+  });
+
+  it('daily bonus scales by the streak multiplier (the app payout rule)', () => {
+    // Mirrors Game.tsx: only the daily portion is boosted by streakMultiplier.
+    const b = coinsForSolve({ perfect: false, usedHint: true, isDaily: true });
+    const boosted = (mult: number) => b.total + b.daily * (mult - 1);
+    expect(boosted(streakMultiplier(1))).toBe(20 + 100); // x1, day 1
+    expect(boosted(streakMultiplier(7))).toBe(20 + 100 * 2); // x2 on the daily bonus
+    expect(boosted(streakMultiplier(30))).toBe(20 + 100 * 5); // x5 on the daily bonus
+  });
 });
 
 describe('xp / levels', () => {
@@ -94,6 +108,30 @@ describe('streak', () => {
     expect(streakMultiplier(1)).toBe(1);
     expect(streakMultiplier(7)).toBe(2);
     expect(streakMultiplier(30)).toBe(5);
+  });
+
+  it('multiplier tiers step exactly at their boundaries', () => {
+    expect(streakMultiplier(6)).toBe(1);
+    expect(streakMultiplier(7)).toBe(2);
+    expect(streakMultiplier(29)).toBe(2);
+    expect(streakMultiplier(30)).toBe(5);
+  });
+
+  it('resets to 1 after a gap of 2+ days', () => {
+    const r = registerDailyCompletion(
+      { current: 9, longest: 9, lastDailyKey: '2026-06-10' },
+      '2026-06-12',
+    );
+    expect(r.current).toBe(1);
+    expect(r.longest).toBe(9); // longest never decreases
+  });
+
+  it('increments on a consecutive day', () => {
+    const r = registerDailyCompletion(
+      { current: 3, longest: 5, lastDailyKey: '2026-06-11' },
+      '2026-06-12',
+    );
+    expect(r.current).toBe(4);
   });
 });
 

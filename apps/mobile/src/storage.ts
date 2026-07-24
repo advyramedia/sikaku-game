@@ -29,12 +29,24 @@ class MMKVKVStore implements KVStore {
   }
 }
 
+/**
+ * Whether the active store persists to disk. False means we fell back to an
+ * in-memory store (native module missing) and progress will NOT survive a
+ * restart — the UI surfaces this so the loss isn't silent.
+ */
+export let persistenceAvailable = true;
+
 export function createStore(): KVStore {
   try {
     // MMKV 4.x (Nitro) creates instances via a factory, not `new MMKV()`.
-    return new MMKVKVStore(createMMKV({ id: 'shikaku' }));
-  } catch {
-    // Native module not linked (e.g. plain Expo Go) — degrade gracefully.
+    const store = new MMKVKVStore(createMMKV({ id: 'shikaku' }));
+    persistenceAvailable = true;
+    return store;
+  } catch (err) {
+    // Native module not linked (e.g. plain Expo Go) — degrade gracefully but
+    // flag it so the app can warn the player their progress won't be saved.
+    console.warn('[storage] MMKV unavailable, progress will not persist:', err);
+    persistenceAvailable = false;
     return new MemoryKVStore();
   }
 }

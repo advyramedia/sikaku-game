@@ -1,6 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, type ViewStyle, type StyleProp } from 'react-native';
 
+/**
+ * Global "Reduce Motion" flag. These animation primitives are used in dozens of
+ * places without access to the player profile, so the accessibility preference
+ * is mirrored here as a module-level flag (set once from the profile in the app
+ * provider). When on, entrances render in their final state instantly and all
+ * looping/idle/press animations are suppressed — no motion anywhere.
+ */
+let REDUCED_MOTION = false;
+export function setReducedMotion(on: boolean): void {
+  REDUCED_MOTION = on;
+}
+export function reducedMotionEnabled(): boolean {
+  return REDUCED_MOTION;
+}
+
 /** Fade + slide-up on mount. Use for staggered card/list entrances. */
 export function Reveal({
   delay = 0,
@@ -15,8 +30,9 @@ export function Reveal({
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
-  const v = useRef(new Animated.Value(0)).current;
+  const v = useRef(new Animated.Value(REDUCED_MOTION ? 1 : 0)).current;
   useEffect(() => {
+    if (REDUCED_MOTION) return; // land in the final state instantly, no travel
     const a = Animated.timing(v, { toValue: 1, duration, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true });
     a.start();
     return () => a.stop();
@@ -35,8 +51,9 @@ export function Pop({
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
-  const v = useRef(new Animated.Value(0)).current;
+  const v = useRef(new Animated.Value(REDUCED_MOTION ? 1 : 0)).current;
   useEffect(() => {
+    if (REDUCED_MOTION) return; // appear at full scale instantly, no pop
     const a = Animated.sequence([
       Animated.delay(delay),
       Animated.spring(v, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }),
@@ -68,6 +85,7 @@ export function Float({
 }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (REDUCED_MOTION) return; // stay still, no bobbing loop
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(v, { toValue: 1, duration, delay, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
@@ -77,6 +95,7 @@ export function Float({
     loop.start();
     return () => loop.stop();
   }, [v, duration, delay]);
+  if (REDUCED_MOTION) return <Animated.View style={style}>{children}</Animated.View>;
   const translateY = v.interpolate({ inputRange: [0, 1], outputRange: [amount, -amount] });
   const rot = v.interpolate({ inputRange: [0, 1], outputRange: [`${-rotate}deg`, `${rotate}deg`] });
   return (
@@ -100,9 +119,10 @@ export function Pulse({
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
+  const on = enabled && !REDUCED_MOTION;
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (!enabled) return;
+    if (!on) return;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(v, { toValue: 1, duration, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
@@ -111,9 +131,9 @@ export function Pulse({
     );
     loop.start();
     return () => loop.stop();
-  }, [v, duration, enabled]);
+  }, [v, duration, on]);
   const scale = v.interpolate({ inputRange: [0, 1], outputRange: [1, peak] });
-  return <Animated.View style={[style, enabled && { transform: [{ scale }] }]}>{children}</Animated.View>;
+  return <Animated.View style={[style, on && { transform: [{ scale }] }]}>{children}</Animated.View>;
 }
 
 /** Counts a number up to `target` (ease-out-cubic). Returns the current integer. */
@@ -142,11 +162,17 @@ export function useCountUp(target: number, duration = 650, delay = 0): number {
  */
 export function usePressBounce(pressedScale = 0.94) {
   const v = useRef(new Animated.Value(0)).current; // 0 = rest, 1 = pressed (overshoots negative on release)
-  const onPressIn = () =>
-    Animated.timing(v, { toValue: 1, duration: 80, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-  const onPressOut = () =>
-    // Deliberately under-damped: the button visibly wobbles 2-3 times before settling.
-    Animated.spring(v, { toValue: 0, stiffness: 260, damping: 4.5, mass: 1, useNativeDriver: true }).start();
+  // Reduce Motion: no squash/wobble. Hooks stay unconditional (v is still
+  // created) so toggling the setting live never changes the hook order; we just
+  // pin the value at rest and make the press handlers no-ops.
+  const onPressIn = REDUCED_MOTION
+    ? () => {}
+    : () => Animated.timing(v, { toValue: 1, duration: 80, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  const onPressOut = REDUCED_MOTION
+    ? () => {}
+    : () =>
+        // Deliberately under-damped: the button visibly wobbles 2-3 times before settling.
+        Animated.spring(v, { toValue: 0, stiffness: 260, damping: 4.5, mass: 1, useNativeDriver: true }).start();
 
   const squash = 1 - pressedScale; // e.g. 0.90 → 0.10
   const scaleX = v.interpolate({
@@ -186,10 +212,11 @@ export function IdleBounce({
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
+  const on = enabled && !REDUCED_MOTION;
   const y = useRef(new Animated.Value(0)).current; // 0 rest → -1 airborne
   const s = useRef(new Animated.Value(0)).current; // landing squash: 0 rest → 1 squashed
   useEffect(() => {
-    if (!enabled) return;
+    if (!on) return;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.delay(interval),
@@ -211,12 +238,12 @@ export function IdleBounce({
     );
     loop.start();
     return () => loop.stop();
-  }, [enabled, interval, y, s]);
+  }, [on, interval, y, s]);
   const translateY = y.interpolate({ inputRange: [-1, 0], outputRange: [-height, 0] });
   const scaleX = s.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.94, 1, 1.06], extrapolate: 'clamp' });
   const scaleY = s.interpolate({ inputRange: [-1, 0, 1], outputRange: [1.08, 1, 0.88], extrapolate: 'clamp' });
   return (
-    <Animated.View style={[style, enabled && { transform: [{ translateY }, { scaleX }, { scaleY }] }]}>
+    <Animated.View style={[style, on && { transform: [{ translateY }, { scaleX }, { scaleY }] }]}>
       {children}
     </Animated.View>
   );

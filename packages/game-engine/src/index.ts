@@ -16,6 +16,12 @@ export {
   targetScore,
   computeStars,
   DIFFICULTY_SIZES,
+  LEVELS_PER_BAND,
+  BAND_ORDER,
+  UNLOCK_PREREQS,
+  UNLOCK_THRESHOLD,
+  bandUnlocked,
+  levelSpec,
 } from './difficulty.js';
 export { generateDailyChallenge, dateKey } from './daily.js';
 export {

@@ -40,6 +40,8 @@ interface Props {
   cell: number;
   solved: boolean;
   theme: NativeTheme;
+  /** Colorblind aid: show a ✓/✕ shape badge on rectangles (not color alone). */
+  colorblind?: boolean;
   onChange: (next: Rect[], added: Rect | null) => void;
   /** Feedback hook for non-draw gestures (zoom/lock/focus). */
   onUi?: () => void;
@@ -70,7 +72,7 @@ function rectFromDrag(d: Drag): Rect {
 }
 
 export const Board = forwardRef<BoardHandle, Props>(function Board(
-  { rows, cols, clues, placed, cell, solved, theme, onChange, onUi, onZoom },
+  { rows, cols, clues, placed, cell, solved, theme, colorblind, onChange, onUi, onZoom },
   ref,
 ) {
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -304,6 +306,12 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(
   const previewClues = preview ? cluesIn(preview) : [];
   const previewFam = previewClues.length === 1 ? familyOf(previewClues[0]!) : null;
   const previewLine = previewClues.length > 1 ? theme.coral : previewFam ? previewFam.line : theme.muted;
+  // Colorblind aid for the live drag: once the preview touches a clue we can
+  // judge it. `valid` = covers exactly one clue with matching area; `bad` = the
+  // outline is warning (wrong area, or capturing two clues); neutral otherwise.
+  const previewStatus = preview && previewClues.length > 0 ? rectStatus(preview, clues) : null;
+  const previewValid = previewStatus?.valid ?? false;
+  const previewBad = previewStatus != null && !previewStatus.valid;
 
   // Fade the board content in whenever a new puzzle loads.
   const contentFade = useRef(new Animated.Value(1)).current;
@@ -371,11 +379,38 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(
                 }}
               />
               {lock && <View style={{ position: 'absolute', right: 3, top: 3 }}><Icon name="lock" size={10} color={theme.gold} /></View>}
+              {/* Colorblind aid: a shape badge conveys valid/invalid without
+                  relying on the coral-vs-family color difference. The badge sits
+                  on a solid chip in a fixed high-contrast color (not the border
+                  color) so the SHAPE — not the hue — carries the meaning. */}
+              {colorblind && !lock && (
+                <View
+                  style={{
+                    position: 'absolute',
+                    right: 2,
+                    top: 2,
+                    width: 15,
+                    height: 15,
+                    borderRadius: 999,
+                    backgroundColor: valid ? theme.ink : '#FFFFFF',
+                    borderWidth: valid ? 0 : 2,
+                    borderColor: theme.ink,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name={valid ? 'check' : 'alert'} size={9} color={valid ? '#FFFFFF' : theme.ink} />
+                </View>
+              )}
             </View>
           );
         })}
 
-        {/* Drag preview — dashed outline in the contained number's color */}
+        {/* Drag preview — dashed outline in the contained number's color.
+            In colorblind mode a VALID preview switches to a solid border and a
+            centered ✓ badge, while an invalid one keeps the dashed border and
+            shows a ! badge — so the player knows whether the piece is right
+            before releasing, without relying on the color shift. */}
         {preview && (
           <View
             pointerEvents="none"
@@ -387,11 +422,30 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(
               height: preview.h * cell - 2,
               borderRadius: 10,
               borderWidth: 2.5,
-              borderStyle: 'dashed',
+              borderStyle: colorblind && previewValid ? 'solid' : 'dashed',
               borderColor: previewLine,
               backgroundColor: previewLine + '22',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
-          />
+          >
+            {colorblind && (previewValid || previewBad) && (
+              <View
+                style={{
+                  width: 20,
+                  height: 20,
+                  borderRadius: 999,
+                  backgroundColor: previewValid ? theme.ink : '#FFFFFF',
+                  borderWidth: previewValid ? 0 : 2,
+                  borderColor: theme.ink,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name={previewValid ? 'check' : 'alert'} size={12} color={previewValid ? '#FFFFFF' : theme.ink} />
+              </View>
+            )}
+          </View>
         )}
 
         {/* Clues — little board-game tiles with playful rotation + gloss */}

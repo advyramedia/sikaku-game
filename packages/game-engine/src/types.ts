@@ -70,6 +70,14 @@ export interface GenerateOptions {
   minArea?: number;
   /** Maximum rectangle area allowed in the partition. */
   maxArea?: number;
+  /**
+   * Desired minimum heuristic score — a proxy for how much deduction the puzzle
+   * demands. When set, generation prefers uniquely-solvable candidates whose
+   * {@link scoreDifficulty} meets or exceeds this, biasing toward puzzles with
+   * more ambiguous clues (so late levels punish guessing). Advisory: if no
+   * candidate reaches it, the closest one is returned.
+   */
+  deceptionTarget?: number;
 }
 
 export type SolveResult =

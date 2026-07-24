@@ -1,10 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Animated, Pressable, StyleSheet } from 'react-native';
 import { Icon } from './Icon';
 import { Doodles, SOFT } from './ui';
 import { FONT } from './fonts';
 import { Rays, Banner3D } from './fx';
 import { Reveal, Pop, Float, usePressBounce, useCountUp } from './anim';
+import { BannerAd } from './BannerAd';
 import type { NativeTheme } from './theme';
 
 /** Big pressable "continue" card — glossy medallion, chunky 3D lip, jelly press. */
@@ -85,10 +86,21 @@ interface Props {
   onHaptic?: () => void;
 }
 
+/** When the reveal choreography finishes (last button revealed: 1800ms delay + 550ms). */
+const ANIM_DONE_MS = 2400;
+
 export function GameOverScreen({ theme, mistakes, coins, cost, onCoins, onAd, onRetry, onQuit, playSound, onHaptic }: Props) {
   const banner = useRef(new Animated.Value(0)).current;
   const heart = useRef(new Animated.Value(0)).current;
   const balance = useCountUp(coins, 1000, 1400);
+
+  // Ignore all touches until the entrance choreography settles, so a stray tap
+  // during the reveal can't fire an action (retry/quit/continue).
+  const [animDone, setAnimDone] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setAnimDone(true), ANIM_DONE_MS);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     playSound('defeat');
@@ -112,7 +124,8 @@ export function GameOverScreen({ theme, mistakes, coins, cost, onCoins, onAd, on
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <Doodles theme={theme} animate={false} />
 
-      <View style={styles.content}>
+      {/* Touches are ignored until the entrance animation completes. */}
+      <View style={styles.content} pointerEvents={animDone ? 'auto' : 'none'}>
         {/* Broken heart on slow coral rays */}
         <View style={{ alignItems: 'center', justifyContent: 'center', height: 150 }}>
           <Rays size={280} color={theme.coral} opacity={0.14} speed={20000} style={{ position: 'absolute' }} />
@@ -193,13 +206,16 @@ export function GameOverScreen({ theme, mistakes, coins, cost, onCoins, onAd, on
           </View>
         </Reveal>
       </View>
+
+      {/* Banner ad pinned to the very bottom; content above reserves its space. */}
+      <BannerAd theme={theme} screen="gameover" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { flex: 1, alignItems: 'center', paddingHorizontal: 20, paddingTop: 70, paddingBottom: 30 },
+  content: { flex: 1, alignItems: 'center', paddingHorizontal: 20, paddingTop: 70, paddingBottom: 12 },
   // Explicit row height so the cards can't collapse the flex row (which was
   // letting the balance chip float up over the cards).
   optRow: { flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%', height: 156 },

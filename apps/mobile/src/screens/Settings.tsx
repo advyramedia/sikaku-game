@@ -8,7 +8,7 @@ import { Icon } from '../Icon';
 import { Reveal, Pop } from '../anim';
 
 export function Settings() {
-  const { profile, update, theme, go } = useApp();
+  const { profile, update, theme, go, leftHand } = useApp();
   const s = profile.settings;
   const set = <K extends keyof SettingsType>(k: K, v: SettingsType[K]) => update((p) => void (p.settings[k] = v));
   const [confirmReset, setConfirmReset] = useState(false);
@@ -18,7 +18,14 @@ export function Settings() {
   };
 
   const Toggle = ({ ic, label, value, onToggle }: { ic: string; label: string; value: boolean; onToggle: () => void }) => (
-    <TouchableOpacity style={styles.row} onPress={onToggle} activeOpacity={0.75}>
+    <TouchableOpacity
+      style={styles.row}
+      onPress={onToggle}
+      activeOpacity={0.75}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value }}
+    >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Icon name={ic} size={17} color={theme.muted} />
         <Text style={{ color: theme.ink, fontFamily: FONT.bodyHeavy, fontSize: 15 }}>{label}</Text>
@@ -46,7 +53,7 @@ export function Settings() {
     <View style={{ flex: 1 }}>
       <Doodles theme={theme} animate={!s.reducedMotion} />
       <ScrollView contentContainerStyle={styles.page}>
-        <View style={styles.topbar}>
+        <View style={[styles.topbar, leftHand && { justifyContent: 'flex-end' }]}>
           <BackButton theme={theme} onPress={() => go({ screen: 'home' })} />
         </View>
         <Text style={[styles.title, { color: theme.ink }]}>Settings</Text>

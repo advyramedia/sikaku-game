@@ -177,3 +177,24 @@ export const THEMES: NativeTheme[] = [
 export const THEME_BY_ID: Record<string, NativeTheme> = Object.fromEntries(
   THEMES.map((t) => [t.id, t]),
 );
+
+/**
+ * High-contrast variant of a theme: darkens (light themes) or lightens (dark
+ * themes) the text inks and strengthens grid lines / muted copy so low-vision
+ * players can read the board and labels more easily. Returns the theme unchanged
+ * when the toggle is off.
+ */
+export function withHighContrast(theme: NativeTheme, on: boolean): NativeTheme {
+  if (!on) return theme;
+  const dark = theme.statusBar === 'light';
+  return {
+    ...theme,
+    ink: dark ? '#FFFFFF' : '#1C1712',
+    text: dark ? '#F2EEE6' : '#1C1712',
+    textHi: dark ? '#FFFFFF' : '#1C1712',
+    clue: dark ? '#FFFFFF' : '#1C1712',
+    // Push muted copy well clear of the background, and darken/strengthen lines.
+    muted: dark ? '#CFC7B8' : '#5A5142',
+    gridLine: dark ? '#6B6480' : '#C9BC9C',
+  };
+}

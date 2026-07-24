@@ -11,7 +11,7 @@ const CATS: AchievementCategory[] = ['progress', 'skill', 'streak'];
 const CAT_ICON: Partial<Record<AchievementCategory, string>> = { progress: 'rocket', skill: 'target', streak: 'flame' };
 
 export function Achievements() {
-  const { profile, theme, go } = useApp();
+  const { profile, theme, go, leftHand } = useApp();
   const [cat, setCat] = useState<AchievementCategory>('progress');
   const metrics: PlayerMetrics = useMemo(
     () => ({
@@ -38,7 +38,7 @@ export function Achievements() {
     <View style={{ flex: 1 }}>
       <Doodles theme={theme} animate={!profile.settings.reducedMotion} />
       <ScrollView contentContainerStyle={styles.page}>
-        <View style={styles.topbar}>
+        <View style={[styles.topbar, leftHand && { flexDirection: 'row-reverse' }]}>
           <BackButton theme={theme} onPress={() => go({ screen: 'home' })} />
           <Pill theme={theme}>
             <Icon name="medal" size={15} color={theme.gold} style={{ marginRight: 5 }} />
