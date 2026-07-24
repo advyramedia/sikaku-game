@@ -12,6 +12,8 @@ import { createStore } from './storage';
 import { getSoundManager, toAudioSettings } from './audio';
 import { THEME_BY_ID, THEMES, type NativeTheme } from './theme';
 
+import { AdManager, AdMobAdManager, TestAdManager } from '@shikaku/ads';
+
 /** Navigation state for the simple stack-free router. */
 export type Nav =
   | { screen: 'home' }
@@ -31,6 +33,7 @@ interface AppContextValue {
   theme: NativeTheme;
   nav: Nav;
   go: (nav: Nav) => void;
+  ads: AdManager;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -40,6 +43,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<PlayerProfile>(() => defaultProfile());
   const [ready, setReady] = useState(false);
   const [nav, setNav] = useState<Nav>({ screen: 'home' });
+
+  const ads = useMemo<AdManager>(() => {
+    try {
+      const manager = new AdMobAdManager();
+      void manager.initialize();
+      return manager;
+    } catch (err) {
+      console.warn('Failed to initialize AdMobAdManager, using TestAdManager fallback:', err);
+      return new TestAdManager();
+    }
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -99,8 +113,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const go = useCallback((n: Nav) => setNav(n), []);
 
   const value = useMemo<AppContextValue>(
-    () => ({ profile, ready, update, store, theme, nav, go }),
-    [profile, ready, update, store, theme, nav, go],
+    () => ({ profile, ready, update, store, theme, nav, go, ads }),
+    [profile, ready, update, store, theme, nav, go, ads],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

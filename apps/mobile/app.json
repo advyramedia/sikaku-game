@@ -34,7 +34,14 @@
         }
       ],
       "expo-status-bar",
-      "expo-audio"
+      "expo-audio",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "###",
+          "iosAppId": "##"
+        }
+      ]
     ]
   }
 }

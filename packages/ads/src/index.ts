@@ -19,7 +19,7 @@ export interface AdManager {
 }
 
 /** Interstitials show every N completed levels, never during gameplay (§22). */
-export const INTERSTITIAL_EVERY = 4;
+export const INTERSTITIAL_EVERY = 2;
 
 export function shouldShowInterstitial(levelsCompleted: number): boolean {
   return levelsCompleted > 0 && levelsCompleted % INTERSTITIAL_EVERY === 0;
@@ -46,3 +46,6 @@ export class TestAdManager implements AdManager {
     return bannerAllowed(screen);
   }
 }
+
+export { AdMobAdManager, type AdMobConfig } from './admob.js';
+

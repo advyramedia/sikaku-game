@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import Constants from 'expo-constants';
+
+const APP_VERSION = Constants.nativeAppVersion ?? Constants.expoConfig?.version ?? '1.0.0';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Modal } from 'react-native';
 import { defaultProfile, type Settings as SettingsType } from '@shikaku/storage';
 import { useApp } from '../ctx';
@@ -71,7 +74,7 @@ export function Settings() {
           <Btn theme={theme} variant="coral" icon="alert" onPress={() => setConfirmReset(true)}>Reset Progress</Btn>
         </Card>
         <Text style={{ color: theme.muted, textAlign: 'center', marginTop: 18, fontFamily: FONT.bodyBold }}>
-          Shikaku Master v1.0 · made with ♥
+          Shikaku Master v{APP_VERSION} · made with ♥
         </Text>
 
         <Modal transparent visible={confirmReset} animationType="fade" onRequestClose={() => setConfirmReset(false)}>

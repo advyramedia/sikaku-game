@@ -14,7 +14,7 @@ import {
 } from '@shikaku/game-engine';
 import { coinsForSolve, xpForSolve, addXp } from '@shikaku/rewards';
 import { saveSavedGame, clearSavedGame, loadSavedGame } from '@shikaku/storage';
-import { shouldShowInterstitial, TestAdManager } from '@shikaku/ads';
+import { shouldShowInterstitial } from '@shikaku/ads';
 import { Board, type BoardHandle } from '../Board';
 import { VictoryScreen } from '../VictoryOverlay';
 import { GameOverScreen } from '../GameOverOverlay';
@@ -35,10 +35,9 @@ const RANK_NAME: Record<string, string> = {
   easy: 'Apprentice', medium: 'Strategist', hard: 'Grandmaster',
   expert: 'Virtuoso', master: 'Logic Master', infinite: 'Endless', daily: 'Daily',
 };
-const ads = new TestAdManager();
 
 export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: number }) {
-  const { profile, update, store, theme, go } = useApp();
+  const { profile, update, store, theme, go, ads } = useApp();
   const { width } = useWindowDimensions();
   const haptics = profile.settings.hapticsEnabled;
   const sound = useMemo(() => getSoundManager(toAudioSettings(profile.settings)), [profile.settings]);
@@ -232,9 +231,13 @@ export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: numb
     else setAdKind('hint');
   }
   async function nextLevel() {
-    if (shouldShowInterstitial(profile.stats.puzzlesSolved)) await ads.showInterstitial();
+    if (mode === 'daily' || shouldShowInterstitial(profile.stats.puzzlesSolved)) await ads.showInterstitial();
     if (level != null) go({ screen: 'game', mode, level: level + 1 });
     else setSeedBump((n) => n + 1);
+  }
+  async function handleHome() {
+    if (mode === 'daily' || shouldShowInterstitial(profile.stats.puzzlesSolved)) await ads.showInterstitial();
+    go({ screen: 'home' });
   }
   function replay() {
     setPlaced([]); setHistory([]); setMistakes(0); setHintsUsed(0);
@@ -281,7 +284,7 @@ export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: numb
           isDaily={mode === 'daily'}
           adClaimed={adClaimed}
           onNext={nextLevel}
-          onHome={() => go({ screen: 'home' })}
+          onHome={handleHome}
           onReplay={replay}
           onWatchAd={() => setAdKind('double_coins')}
           playSound={(k) => sound.play(k as Parameters<typeof sound.play>[0])}

@@ -26,4 +26,4 @@ npm-debug.log*
 # OS / editor
 .DS_Store
 .idea/
-.vscode/
+config.bat
