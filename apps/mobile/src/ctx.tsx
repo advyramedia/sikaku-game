@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
+import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 import {
   loadProfile,
   saveProfile,
@@ -38,6 +39,12 @@ interface AppContextValue {
    * `leftHand && { flexDirection: 'row-reverse' }`.
    */
   leftHand: boolean;
+  /**
+   * Device safe-area insets (notch/status bar, gesture bar, rounded corners).
+   * Screens add these to their scroll padding so nothing sits under the system
+   * UI. Use the `pad` helper for the common "content padding + inset" case.
+   */
+  insets: EdgeInsets;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -116,9 +123,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const go = useCallback((n: Nav) => setNav(n), []);
 
   const leftHand = profile.settings.leftHandMode;
+  const insets = useSafeAreaInsets();
   const value = useMemo<AppContextValue>(
-    () => ({ profile, ready, update, store, theme, nav, go, leftHand }),
-    [profile, ready, update, store, theme, nav, go, leftHand],
+    () => ({ profile, ready, update, store, theme, nav, go, leftHand, insets }),
+    [profile, ready, update, store, theme, nav, go, leftHand, insets],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

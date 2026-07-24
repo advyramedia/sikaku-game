@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Modal } from 'react-native';
 import { defaultProfile, type Settings as SettingsType } from '@shikaku/storage';
 import { useApp } from '../ctx';
-import { Btn, Card, BackButton, Doodles } from '../ui';
+import { Btn, Card, BackButton, Doodles, BOTTOM_NAV_CLEARANCE } from '../ui';
 import { FONT } from '../fonts';
 import { Icon } from '../Icon';
 import { Reveal, Pop } from '../anim';
 
 export function Settings() {
-  const { profile, update, theme, go, leftHand } = useApp();
+  const { profile, update, theme, go, leftHand, insets } = useApp();
   const s = profile.settings;
   const set = <K extends keyof SettingsType>(k: K, v: SettingsType[K]) => update((p) => void (p.settings[k] = v));
   const [confirmReset, setConfirmReset] = useState(false);
@@ -52,7 +52,7 @@ export function Settings() {
   return (
     <View style={{ flex: 1 }}>
       <Doodles theme={theme} animate={!s.reducedMotion} />
-      <ScrollView contentContainerStyle={styles.page}>
+      <ScrollView contentContainerStyle={[styles.page, { paddingTop: 16 + insets.top, paddingBottom: BOTTOM_NAV_CLEARANCE(insets.bottom) }]}>
         <View style={[styles.topbar, leftHand && { justifyContent: 'flex-end' }]}>
           <BackButton theme={theme} onPress={() => go({ screen: 'home' })} />
         </View>

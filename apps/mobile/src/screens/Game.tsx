@@ -37,7 +37,7 @@ const RANK_NAME: Record<string, string> = {
 const ads = new TestAdManager();
 
 export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: number }) {
-  const { profile, update, store, theme, go } = useApp();
+  const { profile, update, store, theme, go, insets } = useApp();
   const { width } = useWindowDimensions();
   const haptics = profile.settings.hapticsEnabled;
   const sound = useMemo(() => getSoundManager(toAudioSettings(profile.settings)), [profile.settings]);
@@ -375,7 +375,7 @@ export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: numb
   return (
     <View style={{ flex: 1 }}>
     <Doodles theme={theme} animate={!profile.settings.reducedMotion} />
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView contentContainerStyle={[styles.page, { paddingTop: 16 + insets.top, paddingBottom: 24 + insets.bottom }]}>
       {/* Header — mirrors under Left-Hand Mode so the menu/pause controls fall
           under a left thumb (matching the mirrored toolbar below). */}
       <View style={[styles.header, profile.settings.leftHandMode && { flexDirection: 'row-reverse' }]}>

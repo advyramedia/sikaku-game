@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { useApp } from '../ctx';
-import { BackButton, Doodles, RAISED, SOFT } from '../ui';
+import { BackButton, Doodles, RAISED, SOFT, BOTTOM_NAV_CLEARANCE } from '../ui';
 import { FONT } from '../fonts';
 import { Icon } from '../Icon';
 import { THEMES } from '../theme';
@@ -15,7 +15,7 @@ const HINT_PACKS: Array<{ n: number; cost: number }> = [
 ];
 
 export function Themes() {
-  const { profile, update, theme, go, leftHand } = useApp();
+  const { profile, update, theme, go, leftHand, insets } = useApp();
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = (msg: string) => {
@@ -40,7 +40,7 @@ export function Themes() {
   return (
     <View style={{ flex: 1 }}>
       <Doodles theme={theme} animate={!profile.settings.reducedMotion} />
-      <ScrollView contentContainerStyle={styles.page}>
+      <ScrollView contentContainerStyle={[styles.page, { paddingTop: 16 + insets.top, paddingBottom: BOTTOM_NAV_CLEARANCE(insets.bottom) }]}>
         <View style={[styles.topbar, leftHand && { flexDirection: 'row-reverse' }]}>
           <BackButton theme={theme} onPress={() => go({ screen: 'home' })} />
           <View style={[styles.balanceChip, { backgroundColor: theme.card }, SOFT]}>

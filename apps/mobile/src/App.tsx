@@ -1,13 +1,12 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Platform, BackHandler, StatusBar as RNStatusBar } from 'react-native';
+import { View, Text, StyleSheet, Platform, BackHandler } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // Keep the native splash up until the game fonts are ready (no blank flash).
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
-/** Height of the device status bar, so content never sits under the OS clock/battery. */
-const STATUS_BAR_H = Platform.OS === 'android' ? RNStatusBar.currentHeight ?? 24 : 47;
 import type { Difficulty } from '@shikaku/game-engine';
 import { AppProvider, useApp } from './ctx';
 import { BottomNav } from './ui';
@@ -39,7 +38,7 @@ function applyTextDefaults(largeText: boolean) {
 }
 
 function Router() {
-  const { nav, theme, go, profile } = useApp();
+  const { nav, theme, go, profile, insets } = useApp();
   const showNav = nav.screen !== 'game' && nav.screen !== 'levels';
 
   applyTextDefaults(profile.settings.largeText);
@@ -107,8 +106,9 @@ function Router() {
         </Reveal>
       </ErrorBoundary>
       {showNav && <BottomNav />}
-      {/* Status-bar strip so the OS clock/battery never overlap the UI. */}
-      <View pointerEvents="none" style={[styles.statusBarBg, { height: STATUS_BAR_H, backgroundColor: theme.bg }]} />
+      {/* Status-bar strip so the OS clock/battery never overlap the UI. Uses the
+          real top safe-area inset (notch / punch-hole aware). */}
+      <View pointerEvents="none" style={[styles.statusBarBg, { height: insets.top, backgroundColor: theme.bg }]} />
     </View>
   );
 }
@@ -120,9 +120,11 @@ export default function App() {
   }, [fontsReady]);
   if (!fontsReady) return null;
   return (
-    <AppProvider>
-      <Router />
-    </AppProvider>
+    <SafeAreaProvider>
+      <AppProvider>
+        <Router />
+      </AppProvider>
+    </SafeAreaProvider>
   );
 }
 

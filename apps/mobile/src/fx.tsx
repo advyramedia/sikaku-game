@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { View, Text, Animated, Easing, Dimensions, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { View, Text, Animated, Easing, Dimensions, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Path, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { FONT } from './fonts';
 import { reducedMotionEnabled } from './anim';
 
@@ -11,12 +11,16 @@ const { width: W, height: H } = Dimensions.get('window');
 /* ------------------------------------------------------------------ */
 
 export function Rays({
-  size = 320,
+  size,
   color = '#FFFFFF',
   opacity = 0.22,
   speed = 14000,
   style,
 }: {
+  /**
+   * Diameter of the ray disc. Defaults to a value large enough that the rays
+   * reach past the screen's corners (full-screen-wide fan).
+   */
   size?: number;
   color?: string;
   opacity?: number;
@@ -25,6 +29,9 @@ export function Rays({
   style?: StyleProp<ViewStyle>;
 }) {
   const reduced = reducedMotionEnabled();
+  // Cover the whole screen: the fan's radius reaches the far screen corner
+  // (half the screen diagonal), so the beams run edge-to-edge. Slightly padded.
+  const diameter = size ?? Math.ceil(Math.sqrt(W * W + H * H) * 1.05);
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (reduced) return; // keep the sunburst as a static halo, no spin
@@ -35,7 +42,7 @@ export function Rays({
     return () => loop.stop();
   }, [v, speed, reduced]);
   const rotate = v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-  const c = size / 2;
+  const c = diameter / 2;
   const RAY_COUNT = 12;
   const paths = useMemo(() => {
     const out: string[] = [];
@@ -49,13 +56,29 @@ export function Rays({
     return out;
   }, [c]);
   return (
-    <Animated.View pointerEvents="none" style={[style, { width: size, height: size, opacity, transform: [{ rotate }] }]}>
-      <Svg width={size} height={size}>
-        {paths.map((d, i) => (
-          <Path key={i} d={d} fill={color} />
-        ))}
-      </Svg>
-    </Animated.View>
+    // Fill the parent and flex-center the disc, so the oversized fan is centered
+    // on the parent's midpoint (the trophy) no matter the parent's own sizing.
+    <View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }, style]}
+    >
+      <Animated.View style={{ width: diameter, height: diameter, alignItems: 'center', justifyContent: 'center', transform: [{ rotate }] }}>
+        <Svg width={diameter} height={diameter}>
+          <Defs>
+            {/* Bright at the center, fading to fully transparent at the ray tips
+                (the screen edges), so the fan dissolves toward the edges. */}
+            <RadialGradient id="rayFade" cx="50%" cy="50%" r="50%">
+              <Stop offset="0" stopColor={color} stopOpacity={opacity} />
+              <Stop offset="0.45" stopColor={color} stopOpacity={opacity * 0.6} />
+              <Stop offset="1" stopColor={color} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          {paths.map((d, i) => (
+            <Path key={i} d={d} fill="url(#rayFade)" />
+          ))}
+        </Svg>
+      </Animated.View>
+    </View>
   );
 }
 

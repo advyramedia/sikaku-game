@@ -1,16 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Animated, Easing, Dimensions, TouchableOpacity, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Icon } from './Icon';
 import { Doodles, RAISED, SOFT } from './ui';
 import { FONT } from './fonts';
 import { Rays, Banner3D, Burst, Confetti } from './fx';
 import { Float, Reveal, Pop, IdleBounce, useCountUp } from './anim';
-import { BannerAd } from './BannerAd';
 import type { NativeTheme } from './theme';
 
 const DARK_ON_GOLD = '#5A3E00'; // readable dark text on a gold fill
-const { width: W } = Dimensions.get('window');
+const { width: W, height: H } = Dimensions.get('window');
+// Short-screen compaction: on smaller phones the full celebration would be too
+// tall to fit without scrolling, so heights/margins shrink to keep it one screen.
+const COMPACT = H < 760;
 
 interface Props {
   theme: NativeTheme;
@@ -52,8 +55,7 @@ interface Merit {
 }
 
 /**
- * Run-quality badges, in the tradition of casual-game merit emblems
- * (Duolingo's perfect-lesson gem, match-3 "flawless" ribbons):
+ * Run-quality badges, in the tradition of casual-game merit emblems:
  * - 👑 ROYAL FLAWLESS — hard+ difficulty, no mistakes, no hints (the crown run)
  * - 💎 FLAWLESS — no mistakes, no hints
  * - ✨ CLEAN SOLVE — no mistakes (but hints used)
@@ -103,7 +105,7 @@ function starPath(cx: number, cy: number, outerR: number, innerR: number, points
 }
 
 function SvgStar({ index, earned, onLand }: { index: number; earned: boolean; onLand: (i: number) => void }) {
-  const size = index === 1 ? 84 : 66;
+  const size = COMPACT ? (index === 1 ? 66 : 52) : index === 1 ? 84 : 66;
   const scale = useRef(new Animated.Value(0)).current;
   const flipY = useRef(new Animated.Value(0)).current;
   const rotate = useRef(new Animated.Value(0)).current;
@@ -194,7 +196,6 @@ export function VictoryScreen({
   timeSeconds,
   parSeconds,
   mode,
-  coinGain,
   nextLabel,
   isDaily,
   adClaimed,
@@ -205,6 +206,7 @@ export function VictoryScreen({
   playSound,
   onStarHaptic,
 }: Props) {
+  const insets = useSafeAreaInsets();
   // Banner slams down from above with an over-rotated wobble.
   const banner = useRef(new Animated.Value(0)).current;
   // Trophy pops after the banner.
@@ -284,11 +286,15 @@ export function VictoryScreen({
       <Doodles theme={theme} />
       <Confetti colors={[theme.primary, theme.mint, theme.coral, theme.sky, theme.lavender, theme.lime]} />
 
-      {/* Touches are ignored until the entrance animation completes. */}
-      <View style={styles.content} pointerEvents={animDone ? 'auto' : 'none'}>
-        {/* Trophy on a spinning sunburst */}
-        <View style={{ alignItems: 'center', justifyContent: 'center', height: 168 }}>
-          <Rays size={330} color={theme.gold} opacity={0.2} style={{ position: 'absolute' }} />
+      {/* Touches are ignored until the entrance animation completes. Single
+          fit-to-screen column (no scroll): content is grouped at the top and a
+          flex:1 spacer at the bottom absorbs leftover space; top pad clears the
+          notch. */}
+      <View style={[styles.content, { paddingTop: 24 + insets.top }]} pointerEvents={animDone ? 'auto' : 'none'}>
+        {/* Trophy on a full-screen-wide spinning sunburst (fades center→edges).
+            width:100% so the absolutely-positioned rays center on the screen. */}
+        <View style={{ width: '100%', alignItems: 'center', justifyContent: 'center', height: COMPACT ? 112 : 132 }}>
+          <Rays color={theme.gold} opacity={0.28} style={{ position: 'absolute' }} />
           <Animated.View style={{ transform: [{ scale: trophyScale }] }}>
             <Float amount={4} rotate={3} duration={2200}>
               <View style={[styles.trophy, { backgroundColor: theme.gold, borderColor: '#FFFFFF' }, RAISED]}>
@@ -300,8 +306,8 @@ export function VictoryScreen({
           {trophyLanded && <Burst items={['✦', '✧', '✶']} count={12} radius={140} size={22} />}
         </View>
 
-        {/* 3D ribbon banner */}
-        <Animated.View style={{ transform: [{ translateY: bannerY }, { rotate: bannerRot }], marginTop: 6 }}>
+        {/* 3D ribbon banner — pulled up close under the trophy */}
+        <Animated.View style={{ transform: [{ translateY: bannerY }, { rotate: bannerRot }], marginTop: -8 }}>
           <Float amount={2.5} rotate={1.2} duration={2600}>
             <Banner3D
               text={isDaily ? 'DAILY CLEARED!' : 'LEVEL CLEARED!'}
@@ -314,7 +320,7 @@ export function VictoryScreen({
         </Animated.View>
 
         {/* Stars */}
-        <View style={styles.starRow}>
+        <View style={[styles.starRow, COMPACT && { height: 78, marginTop: 8 }]}>
           {[0, 1, 2].map((i) => (
             <SvgStar
               key={i}
@@ -332,7 +338,7 @@ export function VictoryScreen({
           <Text style={[styles.rating, { color: theme.accent }]}>{ratingLabel}</Text>
         </Reveal>
 
-        {/* Merit badges — flawless / clean / speed emblems for this run */}
+        {/* Merit badges — flawless / clean / no-hints / speed emblems for this run */}
         {merits.length > 0 && (
           <View style={styles.meritRow}>
             {merits.map((m, i) => (
@@ -341,30 +347,26 @@ export function VictoryScreen({
           </View>
         )}
 
-        {/* Score card */}
-        <Reveal delay={2100} style={{ width: '100%' }}>
-          <View style={[styles.scoreCard, { backgroundColor: theme.card }, RAISED]}>
-            <Text style={[styles.scoreLabel, { color: theme.muted }]}>SCORE</Text>
-            <Text style={[styles.score, { color: theme.ink }]}>{display}</Text>
-            <View style={styles.metaRow}>
-              <View style={[styles.metaPill, { backgroundColor: theme.skyPale }]}>
-                <Icon name="clock" size={12} color={theme.skyDeep} />
-                <Text style={[styles.metaTxt, { color: theme.skyDeep }]}>{timeText}</Text>
-              </View>
-              <View style={[styles.metaPill, { backgroundColor: theme.coralPale }]}>
-                <Text style={[styles.metaTxt, { color: theme.coralDeep }]}>✕ {mistakes} mistakes</Text>
-              </View>
-              <View style={[styles.metaPill, { backgroundColor: theme.lavenderPale }]}>
-                <Text style={[styles.metaTxt, { color: theme.lavenderDeep }]}>+{xp} XP</Text>
-              </View>
+        {/* Score + stat pills — no card wrapper, sits right on the background */}
+        <Reveal delay={2100} style={{ width: '100%', alignItems: 'center' }}>
+          <Text style={[styles.scoreLabel, { color: theme.muted }]}>SCORE</Text>
+          <Text style={[styles.score, { color: theme.ink }]}>{display}</Text>
+          <View style={styles.metaRow}>
+            <View style={[styles.metaPill, { backgroundColor: theme.skyPale }]}>
+              <Icon name="clock" size={12} color={theme.skyDeep} />
+              <Text style={[styles.metaTxt, { color: theme.skyDeep }]}>{timeText}</Text>
+            </View>
+            <View style={[styles.metaPill, { backgroundColor: theme.coralPale }]}>
+              <Text style={[styles.metaTxt, { color: theme.coralDeep }]}>✕ {mistakes} mistakes</Text>
+            </View>
+            <View style={[styles.metaPill, { backgroundColor: theme.lavenderPale }]}>
+              <Text style={[styles.metaTxt, { color: theme.lavenderDeep }]}>+{xp} XP</Text>
             </View>
           </View>
         </Reveal>
 
-        <View style={{ flex: 1 }} />
-
         {/* Actions */}
-        <Reveal delay={2600} style={{ width: '100%', gap: 10 }}>
+        <Reveal delay={2600} style={{ width: '100%', gap: 10, marginTop: 28 }}>
           {!adClaimed && (
             <TouchableOpacity activeOpacity={0.9} onPress={takeOver(onWatchAd)} style={[styles.adBtn, { backgroundColor: theme.gold }, SOFT]}>
               <Icon name="video" size={17} color={DARK_ON_GOLD} fill />
@@ -406,17 +408,26 @@ export function VictoryScreen({
             </IdleBounce>
           </View>
         </Reveal>
-      </View>
 
-      {/* Banner ad pinned to the very bottom; content above reserves its space. */}
-      <BannerAd theme={theme} screen="victory" />
+        {/* Free space sits at the BOTTOM (content stays grouped at the top). */}
+        <View style={{ flex: 1 }} />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { flex: 1, alignItems: 'center', paddingHorizontal: 20, paddingTop: 64, paddingBottom: 12 },
+  // Single fit-to-screen column: flex:1 fills the space above the pinned banner
+  // (a sibling below it), so content and banner never overlap and nothing
+  // scrolls. The flex:1 spacer inside pins the actions to the bottom.
+  content: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 64,
+    paddingBottom: 8,
+  },
   trophy: {
     width: 96,
     height: 96,
@@ -435,12 +446,21 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: 'rgba(255,255,255,0.4)',
   },
-  starRow: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 18, height: 100, justifyContent: 'center' },
+  starRow: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 12, height: 92, justifyContent: 'center' },
   rating: { fontSize: 18, fontFamily: FONT.display, letterSpacing: 3, marginTop: 2 },
-  scoreCard: { alignItems: 'center', borderRadius: 28, paddingVertical: 16, paddingHorizontal: 18, marginTop: 14 },
-  scoreLabel: { fontSize: 11, fontFamily: FONT.bodyBlack, letterSpacing: 3 },
-  score: { fontSize: 48, fontFamily: FONT.display, marginTop: -4 },
-  metaRow: { flexDirection: 'row', gap: 8, marginTop: 4, flexWrap: 'wrap', justifyContent: 'center' },
+  meritRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10 },
+  merit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 999,
+    borderWidth: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  scoreLabel: { fontSize: 11, fontFamily: FONT.bodyBlack, letterSpacing: 3, marginTop: 12 },
+  score: { fontSize: 46, fontFamily: FONT.display, marginTop: -2, marginBottom: 6 },
+  metaRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center' },
   metaPill: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5, flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaTxt: { fontSize: 12, fontFamily: FONT.bodyHeavy },
   adBtn: {
@@ -457,16 +477,6 @@ const styles = StyleSheet.create({
   adBadge: { borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
   adBadgeText: { fontFamily: FONT.bodyBlack, fontSize: 12 },
   homeBtn: { width: 56, height: 54, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  meritRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10 },
-  merit: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 999,
-    borderWidth: 2,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-  },
   nextBtn: {
     height: 54,
     borderRadius: 20,

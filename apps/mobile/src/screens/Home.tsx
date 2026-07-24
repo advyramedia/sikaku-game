@@ -4,7 +4,7 @@ import { dateKey, LEVELS_PER_BAND, BAND_ORDER, bandUnlocked, type Difficulty } f
 import { claimLoginReward, LOGIN_CYCLE, type LoginReward } from '@shikaku/rewards';
 import { loadSavedGame, type SavedGame } from '@shikaku/storage';
 import { useApp } from '../ctx';
-import { Btn, Pill, Doodles, Sparkle, TileWord, RAISED, SOFT, useUiFeedback } from '../ui';
+import { Btn, Pill, Doodles, Sparkle, TileWord, RAISED, SOFT, useUiFeedback, BOTTOM_NAV_CLEARANCE } from '../ui';
 import { FONT } from '../fonts';
 import { Icon } from '../Icon';
 import { Reveal, Pop, Pulse, Float, IdleBounce, usePressBounce } from '../anim';
@@ -75,7 +75,7 @@ function MiniBtn({
 }
 
 export function Home() {
-  const { profile, update, store, theme, go } = useApp();
+  const { profile, update, store, theme, go, insets } = useApp();
   const feedback = useUiFeedback();
   const today = dateKey(new Date());
   const dailyDone = profile.streak.lastDailyKey === today;
@@ -114,9 +114,11 @@ export function Home() {
     <View style={{ flex: 1 }}>
       <Doodles theme={theme} animate={animate} />
 
-      {/* Hero — one full-screen golden play card */}
+      {/* Hero — one full-screen golden play card. Margins track the safe-area
+          insets so the top bar clears the notch and the card clears the floating
+          nav + gesture bar. */}
       <Reveal from={-8} style={{ flex: 1 }}>
-        <View style={[styles.hero, { backgroundColor: theme.primary, shadowColor: theme.primaryDeep }]}>
+        <View style={[styles.hero, { marginTop: 16 + insets.top, marginBottom: BOTTOM_NAV_CLEARANCE(insets.bottom) + 12, backgroundColor: theme.primary, shadowColor: theme.primaryDeep }]}>
           {/* decorative accents inside the hero */}
           <Sparkle size={18} color="rgba(255,255,255,0.8)" style={{ position: 'absolute', top: 26, left: 26 }} />
           <Sparkle size={12} color="rgba(255,255,255,0.65)" style={{ position: 'absolute', top: 70, right: 38 }} />
@@ -342,10 +344,8 @@ function DailyLogin({ today }: { today: string }) {
 const styles = StyleSheet.create({
   hero: {
     flex: 1,
-    marginTop: 48,
+    // marginTop / marginBottom are set inline from safe-area insets in Home().
     marginHorizontal: 16,
-    // Clears the floating bottom nav (bottom: 18 + nav height).
-    marginBottom: 96,
     borderRadius: 34,
     paddingVertical: 22,
     paddingHorizontal: 18,

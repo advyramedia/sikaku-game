@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Animated, Pressable, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './Icon';
 import { Doodles, SOFT } from './ui';
 import { FONT } from './fonts';
 import { Rays, Banner3D } from './fx';
 import { Reveal, Pop, Float, usePressBounce, useCountUp } from './anim';
-import { BannerAd } from './BannerAd';
 import type { NativeTheme } from './theme';
 
 /** Big pressable "continue" card — glossy medallion, chunky 3D lip, jelly press. */
@@ -90,6 +90,7 @@ interface Props {
 const ANIM_DONE_MS = 2400;
 
 export function GameOverScreen({ theme, mistakes, coins, cost, onCoins, onAd, onRetry, onQuit, playSound, onHaptic }: Props) {
+  const insets = useSafeAreaInsets();
   const banner = useRef(new Animated.Value(0)).current;
   const heart = useRef(new Animated.Value(0)).current;
   const balance = useCountUp(coins, 1000, 1400);
@@ -124,11 +125,15 @@ export function GameOverScreen({ theme, mistakes, coins, cost, onCoins, onAd, on
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <Doodles theme={theme} animate={false} />
 
-      {/* Touches are ignored until the entrance animation completes. */}
-      <View style={styles.content} pointerEvents={animDone ? 'auto' : 'none'}>
-        {/* Broken heart on slow coral rays */}
-        <View style={{ alignItems: 'center', justifyContent: 'center', height: 150 }}>
-          <Rays size={280} color={theme.coral} opacity={0.14} speed={20000} style={{ position: 'absolute' }} />
+      {/* Touches are ignored until the entrance animation completes. Single
+          fit-to-screen column (no scroll): content is grouped at the top and a
+          flex:1 spacer at the bottom absorbs leftover space; top pad clears the
+          notch. */}
+      <View style={[styles.content, { paddingTop: 24 + insets.top }]} pointerEvents={animDone ? 'auto' : 'none'}>
+        {/* Broken heart on a full-screen-wide coral sunburst (fades center→edges).
+            width:100% so the absolutely-positioned rays center on the screen. */}
+        <View style={{ width: '100%', alignItems: 'center', justifyContent: 'center', height: 150 }}>
+          <Rays color={theme.coral} opacity={0.2} speed={20000} style={{ position: 'absolute' }} />
           <Animated.View style={{ transform: [{ scale: heartScale }] }}>
             <Float amount={3} rotate={5} duration={1600}>
               <Icon name="heartCrack" size={70} color={theme.coral} />
@@ -197,25 +202,29 @@ export function GameOverScreen({ theme, mistakes, coins, cost, onCoins, onAd, on
           </View>
         </Reveal>
 
-        <View style={{ flex: 1 }} />
-
-        <Reveal delay={1800} duration={550} style={{ width: '100%' }}>
+        <Reveal delay={1800} duration={550} style={{ width: '100%', marginTop: 28 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-            <PillBtn main={theme.sky} deep={theme.skyDeep} icon="retry" label="Retry" onPress={onRetry} />
             <PillBtn main={theme.coral} deep={theme.coralDeep} icon="home" label="Quit" onPress={onQuit} />
+            <PillBtn main={theme.sky} deep={theme.skyDeep} icon="retry" label="Retry" onPress={onRetry} />
           </View>
         </Reveal>
-      </View>
 
-      {/* Banner ad pinned to the very bottom; content above reserves its space. */}
-      <BannerAd theme={theme} screen="gameover" />
+        {/* Free space sits at the BOTTOM (content stays grouped at the top). */}
+        <View style={{ flex: 1 }} />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { flex: 1, alignItems: 'center', paddingHorizontal: 20, paddingTop: 70, paddingBottom: 12 },
+  content: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 70,
+    paddingBottom: 8,
+  },
   // Explicit row height so the cards can't collapse the flex row (which was
   // letting the balance chip float up over the cards).
   optRow: { flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%', height: 156 },

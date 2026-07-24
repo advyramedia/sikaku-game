@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { evaluate, type AchievementCategory, type PlayerMetrics } from '@shikaku/achievements';
 import { useApp } from '../ctx';
-import { Card, BackButton, Doodles, Pill } from '../ui';
+import { Card, BackButton, Doodles, Pill, BOTTOM_NAV_CLEARANCE } from '../ui';
 import { Icon } from '../Icon';
 import { FONT } from '../fonts';
 import { Reveal } from '../anim';
@@ -11,7 +11,7 @@ const CATS: AchievementCategory[] = ['progress', 'skill', 'streak'];
 const CAT_ICON: Partial<Record<AchievementCategory, string>> = { progress: 'rocket', skill: 'target', streak: 'flame' };
 
 export function Achievements() {
-  const { profile, theme, go, leftHand } = useApp();
+  const { profile, theme, go, leftHand, insets } = useApp();
   const [cat, setCat] = useState<AchievementCategory>('progress');
   const metrics: PlayerMetrics = useMemo(
     () => ({
@@ -37,7 +37,7 @@ export function Achievements() {
   return (
     <View style={{ flex: 1 }}>
       <Doodles theme={theme} animate={!profile.settings.reducedMotion} />
-      <ScrollView contentContainerStyle={styles.page}>
+      <ScrollView contentContainerStyle={[styles.page, { paddingTop: 16 + insets.top, paddingBottom: BOTTOM_NAV_CLEARANCE(insets.bottom) }]}>
         <View style={[styles.topbar, leftHand && { flexDirection: 'row-reverse' }]}>
           <BackButton theme={theme} onPress={() => go({ screen: 'home' })} />
           <Pill theme={theme}>

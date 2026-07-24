@@ -2,13 +2,13 @@ import React from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { levelFromXp } from '@shikaku/rewards';
 import { useApp } from '../ctx';
-import { Card, Pill, BackButton, Doodles, ProgressRing, fmtTime } from '../ui';
+import { Card, Pill, BackButton, Doodles, ProgressRing, fmtTime, BOTTOM_NAV_CLEARANCE } from '../ui';
 import { FONT } from '../fonts';
 import { Icon } from '../Icon';
 import { Reveal } from '../anim';
 
 export function Stats() {
-  const { profile, theme, go, leftHand } = useApp();
+  const { profile, theme, go, leftHand, insets } = useApp();
   const s = profile.stats;
   const lvl = levelFromXp(profile.xp);
   const avg = s.puzzlesSolved > 0 ? Math.round(s.totalTimeSeconds / s.puzzlesSolved) : 0;
@@ -24,7 +24,7 @@ export function Stats() {
   return (
     <View style={{ flex: 1 }}>
       <Doodles theme={theme} animate={!profile.settings.reducedMotion} />
-      <ScrollView contentContainerStyle={styles.page}>
+      <ScrollView contentContainerStyle={[styles.page, { paddingTop: 16 + insets.top, paddingBottom: BOTTOM_NAV_CLEARANCE(insets.bottom) }]}>
         <View style={[styles.topbar, leftHand && { flexDirection: 'row-reverse' }]}>
           <BackButton theme={theme} onPress={() => go({ screen: 'home' })} />
           <Pill theme={theme}>

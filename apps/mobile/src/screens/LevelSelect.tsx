@@ -72,7 +72,7 @@ function LevelNode({
 }
 
 export function LevelSelect({ difficulty }: { difficulty: Difficulty }) {
-  const { profile, theme, go, leftHand } = useApp();
+  const { profile, theme, go, leftHand, insets } = useApp();
   const doneCount = profile.completedLevels[difficulty]?.length ?? 0;
   const pct = doneCount / LEVELS_PER_BAND;
   const fill = useRef(new Animated.Value(0)).current;
@@ -84,7 +84,7 @@ export function LevelSelect({ difficulty }: { difficulty: Difficulty }) {
   return (
     <View style={{ flex: 1 }}>
       <Doodles theme={theme} animate={!profile.settings.reducedMotion} />
-      <ScrollView contentContainerStyle={styles.page}>
+      <ScrollView contentContainerStyle={[styles.page, { paddingTop: 16 + insets.top, paddingBottom: 40 + insets.bottom }]}>
         {/* Header */}
         <View style={[styles.topbar, leftHand && { flexDirection: 'row-reverse' }]}>
           <BackButton theme={theme} onPress={() => go({ screen: 'difficulty' })} />

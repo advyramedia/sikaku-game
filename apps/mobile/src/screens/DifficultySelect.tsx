@@ -3,7 +3,7 @@ import { View, Text, ScrollView, Pressable, Animated, StyleSheet } from 'react-n
 import type { Difficulty } from '@shikaku/game-engine';
 import { LEVELS_PER_BAND, UNLOCK_PREREQS, UNLOCK_THRESHOLD, bandUnlocked } from '@shikaku/game-engine';
 import { useApp } from '../ctx';
-import { Pill, ProgressRing, Stars, BackButton, Doodles, fmtTime, RAISED, useUiFeedback } from '../ui';
+import { Pill, ProgressRing, Stars, BackButton, Doodles, fmtTime, RAISED, useUiFeedback, BOTTOM_NAV_CLEARANCE } from '../ui';
 import { FONT } from '../fonts';
 import type { NativeTheme } from '../theme';
 import { Icon } from '../Icon';
@@ -120,7 +120,7 @@ function BandCard({
 }
 
 export function DifficultySelect() {
-  const { profile, theme, go, leftHand } = useApp();
+  const { profile, theme, go, leftHand, insets } = useApp();
 
   // Completed level counts per band drive the completion-based unlock rule
   // (a band opens once 50% of each prerequisite band is done — see engine).
@@ -141,7 +141,7 @@ export function DifficultySelect() {
   return (
     <View style={{ flex: 1 }}>
       <Doodles theme={theme} animate={!profile.settings.reducedMotion} />
-      <ScrollView contentContainerStyle={styles.page}>
+      <ScrollView contentContainerStyle={[styles.page, { paddingTop: 16 + insets.top, paddingBottom: BOTTOM_NAV_CLEARANCE(insets.bottom) }]}>
         <View style={[styles.topbar, leftHand && { flexDirection: 'row-reverse' }]}>
           <BackButton theme={theme} onPress={() => go({ screen: 'home' })} />
           <View style={{ flex: 1 }} />

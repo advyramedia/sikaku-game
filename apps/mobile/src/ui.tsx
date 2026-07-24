@@ -296,20 +296,29 @@ function NavItem({
 }
 
 export function BottomNav() {
-  const { theme, nav, go } = useApp();
+  const { theme, nav, go, insets } = useApp();
   const feedback = useUiFeedback();
   const isActive = (n: Nav) =>
     n.screen === 'home'
       ? nav.screen === 'home' || nav.screen === 'difficulty' || nav.screen === 'levels' || nav.screen === 'game'
       : nav.screen === n.screen;
+  // Lift the floating pill clear of the system gesture bar / home indicator.
+  const bottom = 18 + insets.bottom;
   return (
-    <View style={[styles.bottomnav, { backgroundColor: theme.navBg, shadowColor: theme.shadow }]}>
+    <View style={[styles.bottomnav, { bottom, backgroundColor: theme.navBg, shadowColor: theme.shadow }]}>
       {NAV.map((n) => (
         <NavItem key={n.label} item={n} active={isActive(n.nav)} onPress={() => { feedback(); go(n.nav); }} />
       ))}
     </View>
   );
 }
+
+/**
+ * Total vertical space the floating bottom nav occupies from the screen bottom,
+ * given the device's bottom inset — so scroll views can reserve room for it.
+ * Pill height (~66) + its bottom offset (18) + the gesture-bar inset.
+ */
+export const BOTTOM_NAV_CLEARANCE = (bottomInset: number) => 66 + 18 + bottomInset;
 
 export function fmtTime(s: number): string {
   return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -503,7 +512,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
-    bottom: 18,
+    // `bottom` is set inline (18 + safe-area bottom inset) in BottomNav.
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
