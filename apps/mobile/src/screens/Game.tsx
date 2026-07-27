@@ -188,6 +188,15 @@ export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: numb
   }, [solved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function commit(next: Rect[], added: Rect | null) {
+    // Rejected move: the Board returns the SAME array reference (with added=null)
+    // when a draw is disallowed — e.g. it would overlap a CORRECT or locked
+    // rectangle. Give a soft "not allowed" cue, don't record an undo step or a
+    // mistake.
+    if (next === placed && added == null) {
+      sound.play('undo');
+      if (haptics) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+      return;
+    }
     setHistory((h) => [...h, placed]);
     setPlaced(next);
     if (added) {
@@ -231,7 +240,7 @@ export function Game({ mode, level }: { mode: Difficulty | 'daily'; level?: numb
     continueGame();
   }
   async function continueWithAd() {
-    const ok = await ads.showRewarded('extra_hint');
+    const ok = await ads.showRewarded('extra_life');
     if (ok) continueGame();
   }
   function revealHint() {

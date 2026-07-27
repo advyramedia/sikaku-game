@@ -285,7 +285,19 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(
         return;
       }
     }
-    const survivors = current.filter((p) => isLocked(p) || !overlaps(p, rect));
+    // Overlap policy:
+    //  • You may draw over a WRONG (invalid) rectangle to fix it — it's replaced.
+    //  • You may NOT draw over a CORRECT (valid) rectangle, nor a locked/hint one.
+    //    Such a move is rejected (board unchanged) so a good placement is never
+    //    disturbed by accident.
+    const conflicts = current.filter((p) => overlaps(p, rect));
+    const blocked = conflicts.some((p) => isLocked(p) || rectStatus(p, clues).valid);
+    if (blocked) {
+      onChange(current, null); // same reference → Game treats it as a rejected move
+      return;
+    }
+    // Only wrong (or no) pieces overlap → replace them with the new rectangle.
+    const survivors = current.filter((p) => !overlaps(p, rect));
     onChange([...survivors, rect], rect);
   }
 

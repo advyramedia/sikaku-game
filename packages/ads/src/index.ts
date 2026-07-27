@@ -7,7 +7,7 @@
  * run end-to-end with no ad SDK configured.
  */
 
-export type RewardedPlacement = 'double_coins' | 'extra_hint' | 'extra_reward' | 'theme_fragment';
+export type RewardedPlacement = 'double_coins' | 'extra_hint' | 'extra_life' | 'extra_reward' | 'theme_fragment';
 
 export interface AdManager {
   /** Show a rewarded ad; resolves true if the reward should be granted. */
